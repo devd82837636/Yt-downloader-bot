@@ -1,0 +1,8 @@
+kurigram
+tgcrypto
+motor
+yt-dlp
+gallery-dl
+aiohttp
+python-dotenv
+qrcode[pil]
