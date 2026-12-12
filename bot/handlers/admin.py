@@ -1,0 +1,378 @@
+import asyncio
+import gzip
+import logging
+import os
+import sys
+import tempfile
+from datetime import datetime
+
+from bson import json_util
+from pyrogram import filters
+from pyrogram.errors import FloodWait
+
+from bot import config, state
+from bot import database as db
+from bot.client import app
+from bot.handlers.premium import send_review_card
+from bot.i18n import t
+from bot.services import fsub
+from bot.utils.filters_ext import admin_only, owner_only
+from bot.utils.helpers import format_remaining, utcnow
+from bot.utils.logchan import log_event
+
+log = logging.getLogger(__name__)
+
+
+def _id_arg(args, idx=1):
+    if len(args) > idx and args[idx].lstrip("-").isdigit():
+        return int(args[idx])
+    return None
+
+
+@app.on_message(filters.command("adminhelp") & admin_only)
+async def adminhelp_cmd(client, message):
+    await message.reply_text(
+        "<b>Admin commands</b>\n\n"
+        "<b>Premium</b>\n/addpremium &lt;user_id&gt; &lt;days&gt;\n/removepremium &lt;user_id&gt;\n/checkuser &lt;user_id&gt;\n"
+        "/pending - pending UPI payments\n\n"
+        "<b>Users</b>\n/ban &lt;id&gt;  /unban &lt;id&gt;\n/stats\n/broadcast &lt;text&gt; (ya reply karke)\n\n"
+        "<b>Codes &amp; coupons</b>\n/gencode &lt;days&gt; [count] [max_uses]\n/codes  /delcode &lt;code&gt;\n"
+        "/addcoupon &lt;CODE&gt; &lt;percent&gt; &lt;max_uses&gt;\n/coupons  /delcoupon &lt;CODE&gt;\n\n"
+        "<b>Force-sub</b>\n/addfsub &lt;chat_id|@username&gt; &lt;join|request&gt;\n/removefsub &lt;chat_id&gt;\n/listfsub\n\n"
+        "<b>Bot</b>\n/maintenance on|off [message]\n\n"
+        "<b>Sirf owner</b>\n/addsudo &lt;id&gt;  /delsudo &lt;id&gt;  /sudolist\n/updateytdlp [force]\n/backup"
+    )
+
+
+# ---------------------------------------------------------------- premium
+@app.on_message(filters.command("addpremium") & admin_only)
+async def addpremium_cmd(client, message):
+    a = message.command
+    user_id = _id_arg(a, 1)
+    if len(a) != 3 or user_id is None or not a[2].isdigit():
+        return await message.reply_text("Use: <code>/addpremium &lt;user_id&gt; &lt;days&gt;</code>")
+    days = int(a[2])
+    until = await db.add_premium(user_id, days)
+    user = await db.get_user(user_id) or {}
+    note = ""
+    try:
+        await client.send_message(user_id, t(user.get("lang", "hi"), "premium_given", days=days))
+    except Exception:
+        note = "\n⚠️ User ko message nahi ja paya (usne bot start nahi kiya ya block kiya)."
+    await message.reply_text(
+        f"✅ <code>{user_id}</code> ko {days} din ka premium diya.\n"
+        f"Expiry (UTC): <code>{until:%Y-%m-%d %H:%M}</code>{note}"
+    )
+    await log_event(client, f"💎 Admin {message.from_user.id} ne <code>{user_id}</code> ko {days} din premium diya")
+
+
+@app.on_message(filters.command("removepremium") & admin_only)
+async def removepremium_cmd(client, message):
+    user_id = _id_arg(message.command)
+    if user_id is None:
+        return await message.reply_text("Use: <code>/removepremium &lt;user_id&gt;</code>")
+    ok = await db.remove_premium(user_id)
+    await message.reply_text("✅ Premium hata diya." if ok else "❌ User DB me nahi mila.")
+
+
+@app.on_message(filters.command("checkuser") & admin_only)
+async def checkuser_cmd(client, message):
+    user_id = _id_arg(message.command)
+    if user_id is None:
+        return await message.reply_text("Use: <code>/checkuser &lt;user_id&gt;</code>")
+    user = await db.get_user_fresh(user_id)
+    if not user:
+        return await message.reply_text("❌ User DB me nahi mila.")
+    plan = "Free"
+    if db.is_premium(user):
+        plan = f"Premium ({format_remaining(user['premium_until'] - utcnow())} baki)"
+    await message.reply_text(
+        f"👤 <code>{user['_id']}</code> @{user.get('username') or '-'}\n"
+        f"Plan: <b>{plan}</b> • Lang: {user.get('lang', 'hi')}\n"
+        f"Aaj YT: {user.get('yt_count', 0)} | Other: {user.get('other_count', 0)}\n"
+        f"Referrals: {user.get('ref_count', 0)} • Banned: {user.get('banned', False)}"
+    )
+
+
+@app.on_message(filters.command("pending") & admin_only)
+async def pending_cmd(client, message):
+    docs = await db.list_pending(10)
+    if not docs:
+        return await message.reply_text("✅ Koi pending payment nahi hai.")
+    for d in docs:
+        await send_review_card(client, d, to_ids=[message.from_user.id])
+
+
+@app.on_message(filters.command("stats") & admin_only)
+async def stats_cmd(client, message):
+    s = await db.get_stats()
+    upi = s["earnings"].get("upi", {"total": 0, "count": 0})
+    stars = s["earnings"].get("stars", {"total": 0, "count": 0})
+    await message.reply_text(
+        "📊 <b>Bot stats</b>\n\n"
+        f"👥 Total users: <b>{s['total']}</b>\n"
+        f"💎 Active premium: <b>{s['premium']}</b>\n"
+        f"🚫 Banned: <b>{s['banned']}</b>\n\n"
+        f"💰 UPI: ₹{upi['total']} ({upi['count']} payments)\n"
+        f"⭐ Stars: {stars['total']} ({stars['count']} payments)\n\n"
+        f"⚙️ Queue me: {state.queue.qsize()} | Running: {state.RUNNING} | Active users: {len(state.ACTIVE_USERS)}\n"
+        f"🛠 Maintenance: {'ON' if state.maintenance else 'OFF'}"
+    )
+
+
+# -------------------------------------------------------------------- ban
+@app.on_message(filters.command("ban") & admin_only)
+async def ban_cmd(client, message):
+    user_id = _id_arg(message.command)
+    if user_id is None:
+        return await message.reply_text("Use: <code>/ban &lt;user_id&gt;</code>")
+    if state.is_admin(user_id):
+        return await message.reply_text("❌ Admin ko ban nahi kar sakte.")
+    await db.set_banned(user_id, True)
+    await message.reply_text(f"🚫 <code>{user_id}</code> ban ho gaya.")
+
+
+@app.on_message(filters.command("unban") & admin_only)
+async def unban_cmd(client, message):
+    user_id = _id_arg(message.command)
+    if user_id is None:
+        return await message.reply_text("Use: <code>/unban &lt;user_id&gt;</code>")
+    await db.set_banned(user_id, False)
+    await message.reply_text(f"✅ <code>{user_id}</code> unban ho gaya.")
+
+
+# -------------------------------------------------------------- broadcast
+async def _do_broadcast(client, admin_msg, src, text):
+    ids = await db.all_user_ids()
+    ok = fail = 0
+    for uid in ids:
+        try:
+            try:
+                if src:
+                    await src.copy(uid)
+                else:
+                    await client.send_message(uid, text)
+            except FloodWait as e:
+                await asyncio.sleep(e.value + 1)
+                if src:
+                    await src.copy(uid)
+                else:
+                    await client.send_message(uid, text)
+            ok += 1
+        except Exception:
+            fail += 1
+        await asyncio.sleep(0.05)
+    await admin_msg.reply_text(f"📣 Broadcast khatam.\n✅ Gaya: {ok}\n❌ Fail: {fail}")
+
+
+@app.on_message(filters.command("broadcast") & admin_only)
+async def broadcast_cmd(client, message):
+    src = message.reply_to_message
+    parts = message.text.split(None, 1)
+    text = parts[1] if len(parts) > 1 else None
+    if not src and not text:
+        return await message.reply_text(
+            "Use: <code>/broadcast text</code> ya kisi message ko reply karke <code>/broadcast</code>")
+    await message.reply_text("📣 Broadcast shuru ho gaya...")
+    state.spawn(_do_broadcast(client, message, src, text))
+
+
+# ---------------------------------------------------------------- codes
+@app.on_message(filters.command("gencode") & admin_only)
+async def gencode_cmd(client, message):
+    a = message.command
+    if len(a) < 2 or not a[1].isdigit() or int(a[1]) < 1:
+        return await message.reply_text("Use: <code>/gencode &lt;days&gt; [count=1] [max_uses=1]</code>")
+    days = int(a[1])
+    count = min(int(a[2]), 50) if len(a) > 2 and a[2].isdigit() and int(a[2]) > 0 else 1
+    max_uses = int(a[3]) if len(a) > 3 and a[3].isdigit() and int(a[3]) > 0 else 1
+    codes = await db.create_codes(days, count, max_uses)
+    body = "\n".join(f"<code>{c}</code>" for c in codes)
+    await message.reply_text(f"🎟 <b>{count} code(s)</b> • {days} din • har code {max_uses} baar use hoga\n\n{body}\n\n"
+                             "User ko bolo: <code>/redeem CODE</code>")
+
+
+@app.on_message(filters.command("codes") & admin_only)
+async def codes_cmd(client, message):
+    rows = await db.list_codes(30)
+    if not rows:
+        return await message.reply_text("Koi code nahi hai.")
+    lines = ["🎟 <b>Codes (latest 30)</b>\n"]
+    for c in rows:
+        lines.append(f"<code>{c['code']}</code> • {c['days']} din • {len(c.get('used_by', []))}/{c['max_uses']} use")
+    await message.reply_text("\n".join(lines))
+
+
+@app.on_message(filters.command("delcode") & admin_only)
+async def delcode_cmd(client, message):
+    if len(message.command) != 2:
+        return await message.reply_text("Use: <code>/delcode CODE</code>")
+    ok = await db.delete_code(message.command[1])
+    await message.reply_text("✅ Code hata diya." if ok else "❌ Code nahi mila.")
+
+
+# -------------------------------------------------------------- coupons
+@app.on_message(filters.command("addcoupon") & admin_only)
+async def addcoupon_cmd(client, message):
+    a = message.command
+    if len(a) != 4 or not a[2].isdigit() or not a[3].isdigit() or not 1 <= int(a[2]) <= 100 or int(a[3]) < 1:
+        return await message.reply_text("Use: <code>/addcoupon CODE percent(1-100) max_uses</code>")
+    code = a[1].strip().upper()
+    await db.create_coupon(code, int(a[2]), int(a[3]))
+    await message.reply_text(f"✅ Coupon <code>{code}</code>: {a[2]}% off • max {a[3]} uses")
+
+
+@app.on_message(filters.command("coupons") & admin_only)
+async def coupons_cmd(client, message):
+    rows = await db.list_coupons()
+    if not rows:
+        return await message.reply_text("Koi coupon nahi hai.")
+    lines = ["🎟 <b>Coupons</b>\n"]
+    for c in rows:
+        lines.append(f"<code>{c['code']}</code> • {c['percent']}% • {c.get('used', 0)}/{c['max_uses']} use")
+    await message.reply_text("\n".join(lines))
+
+
+@app.on_message(filters.command("delcoupon") & admin_only)
+async def delcoupon_cmd(client, message):
+    if len(message.command) != 2:
+        return await message.reply_text("Use: <code>/delcoupon CODE</code>")
+    ok = await db.delete_coupon(message.command[1])
+    await message.reply_text("✅ Coupon hata diya." if ok else "❌ Coupon nahi mila.")
+
+
+# ------------------------------------------------------------ maintenance
+@app.on_message(filters.command("maintenance") & admin_only)
+async def maintenance_cmd(client, message):
+    parts = message.text.split(None, 2)
+    if len(parts) < 2 or parts[1].lower() not in ("on", "off"):
+        return await message.reply_text("Use: <code>/maintenance on [message]</code> ya <code>/maintenance off</code>")
+    on = parts[1].lower() == "on"
+    msg = parts[2] if on and len(parts) > 2 else ""
+    state.maintenance, state.maintenance_msg = on, msg
+    await db.update_settings(maintenance=on, maintenance_msg=msg)
+    await message.reply_text(f"🛠 Maintenance mode: <b>{'ON' if on else 'OFF'}</b>")
+    await log_event(client, f"🛠 Maintenance {'ON' if on else 'OFF'} (by {message.from_user.id})")
+
+
+# ------------------------------------------------------------- force-sub
+@app.on_message(filters.command("addfsub") & admin_only)
+async def addfsub_cmd(client, message):
+    a = message.command
+    if len(a) != 3 or a[2] not in ("join", "request"):
+        return await message.reply_text(
+            "Use: <code>/addfsub &lt;chat_id|@username&gt; &lt;join|request&gt;</code>")
+    channels = await db.list_fsub()
+    ref = int(a[1]) if a[1].lstrip("-").isdigit() else a[1]
+    if len(channels) >= config.FSUB_MAX_CHANNELS and not any(c["chat_id"] == ref for c in channels):
+        return await message.reply_text(f"❌ Max {config.FSUB_MAX_CHANNELS} channels hi jod sakte ho.")
+    try:
+        chat = await fsub.add_channel(client, ref, a[2])
+    except Exception as e:
+        return await message.reply_text(f"❌ Add nahi hua: {e}")
+    await message.reply_text(f"✅ <b>{chat.title}</b> (<code>{chat.id}</code>) force-sub me add hua • mode: <b>{a[2]}</b>")
+
+
+@app.on_message(filters.command("removefsub") & admin_only)
+async def removefsub_cmd(client, message):
+    chat_id = _id_arg(message.command)
+    if chat_id is None:
+        return await message.reply_text("Use: <code>/removefsub &lt;chat_id&gt;</code>")
+    ok = await db.remove_fsub(chat_id)
+    await message.reply_text("✅ Hata diya." if ok else "❌ Ye chat_id list me nahi hai.")
+
+
+@app.on_message(filters.command("listfsub") & admin_only)
+async def listfsub_cmd(client, message):
+    channels = await db.list_fsub()
+    if not channels:
+        return await message.reply_text("Koi force-sub channel nahi hai.")
+    lines = ["📢 <b>Force-sub channels</b>\n"]
+    for c in channels:
+        lines.append(f"• {c['title']} • <code>{c['chat_id']}</code> • <b>{c['mode']}</b>")
+    await message.reply_text("\n".join(lines))
+
+
+# -------------------------------------------------- owner-only: sudo/update/backup
+@app.on_message(filters.command("addsudo") & owner_only)
+async def addsudo_cmd(client, message):
+    user_id = _id_arg(message.command)
+    if user_id is None:
+        return await message.reply_text("Use: <code>/addsudo &lt;user_id&gt;</code>")
+    await db.add_sudo(user_id)
+    state.sudo.add(user_id)
+    await message.reply_text(f"✅ <code>{user_id}</code> ab admin (sudo) hai.")
+
+
+@app.on_message(filters.command("delsudo") & owner_only)
+async def delsudo_cmd(client, message):
+    user_id = _id_arg(message.command)
+    if user_id is None:
+        return await message.reply_text("Use: <code>/delsudo &lt;user_id&gt;</code>")
+    await db.remove_sudo(user_id)
+    state.sudo.discard(user_id)
+    await message.reply_text(f"✅ <code>{user_id}</code> ko sudo se hata diya.")
+
+
+@app.on_message(filters.command("sudolist") & owner_only)
+async def sudolist_cmd(client, message):
+    ids = sorted(state.admin_ids())
+    await message.reply_text("👮 <b>Admins</b>\n" + "\n".join(
+        f"• <code>{i}</code>{' (owner)' if i == config.ADMIN_ID else ''}" for i in ids))
+
+
+async def _py(code: str) -> str:
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable, "-c", code,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    out, _ = await proc.communicate()
+    return out.decode().strip()
+
+
+@app.on_message(filters.command("updateytdlp") & owner_only)
+async def updateytdlp_cmd(client, message):
+    force = len(message.command) > 1 and message.command[1].lower() == "force"
+    if state.ACTIVE_USERS and not force:
+        return await message.reply_text(
+            f"⏳ Abhi {len(state.ACTIVE_USERS)} user ke download chal rahe hain. "
+            "Khatam hone par try karo ya <code>/updateytdlp force</code>.")
+    note = await message.reply_text("🔄 yt-dlp / gallery-dl update ho raha hai...")
+    ver = "import yt_dlp.version as v;print(v.__version__)"
+    before = await _py(ver)
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable, "-m", "pip", "install", "-U", "--no-cache-dir", "yt-dlp", "gallery-dl",
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    out, _ = await asyncio.wait_for(proc.communicate(), 300)
+    if proc.returncode != 0:
+        return await note.edit_text("❌ Update fail:\n<code>" + out.decode()[-600:] + "</code>")
+    after = await _py(ver)
+    if before == after:
+        return await note.edit_text(f"✅ yt-dlp pehle se latest hai: <code>{after}</code>")
+    await note.edit_text(f"✅ yt-dlp: <code>{before}</code> → <code>{after}</code>\n♻️ Bot restart ho raha hai...")
+    await log_event(client, f"🔄 yt-dlp updated {before} → {after}")
+    await asyncio.sleep(1)
+    try:
+        await client.stop()
+    except Exception:
+        pass
+    os.execv(sys.executable, [sys.executable, "-m", "bot.main"])
+
+
+@app.on_message(filters.command("backup") & owner_only)
+async def backup_cmd(client, message):
+    note = await message.reply_text("💾 Backup ban raha hai...")
+    data = await db.export_all()
+    path = os.path.join(tempfile.gettempdir(), f"backup_{datetime.now():%Y%m%d_%H%M}.json.gz")
+    try:
+        with gzip.open(path, "wt", encoding="utf-8") as f:
+            f.write(json_util.dumps(data))
+        counts = ", ".join(f"{k}: {len(v)}" for k, v in data.items())
+        await client.send_document(message.chat.id, path, caption=f"💾 MongoDB backup\n{counts}")
+        await note.delete()
+    except Exception as e:
+        await note.edit_text(f"❌ Backup fail: {e}")
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
