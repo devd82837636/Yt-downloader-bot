@@ -132,3 +132,9 @@ async def whoami_cmd(client, message):
         f"⚙️ ADMIN_ID env set hai: <b>{'Haan' if config.ADMIN_ID else 'Nahi'}</b>\n\n"
         "Agar 'Nahi' aaye to Render me ADMIN_ID ko upar wale ID se same karo."
     )
+
+
+@app.on_message(filters.command(["supported", "sites", "platforms"]) & filters.private)
+async def supported_cmd(client, message):
+    user, _ = await ensure_user(message.from_user)
+    await message.reply_text(t(_lang(user), "supported"), disable_web_page_preview=True)
