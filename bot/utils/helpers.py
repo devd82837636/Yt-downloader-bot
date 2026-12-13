@@ -15,11 +15,20 @@ PLATFORM_HOSTS = {
     "pinterest": ("pinterest.com", "pin.it"),
     "reddit": ("reddit.com", "redd.it"),
     "snapchat": ("snapchat.com",),
+    "threads": ("threads.com", "threads.net"),
+    "sharechat": ("sharechat.com",),
+    "moj": ("mojapp.in",),
+    "josh": ("myjosh.in",),
+    "capcut": ("capcut.com", "capcut.net"),
+    "mediafire": ("mediafire.com",),
+    "dropbox": ("dropbox.com",),
 }
 
 PLATFORM_EMOJI = {
     "youtube": "▶️", "instagram": "📸", "facebook": "📘", "twitter": "🐦",
     "tiktok": "🎵", "pinterest": "📌", "reddit": "👽", "snapchat": "👻", "other": "🌐",
+    "threads": "🧵", "sharechat": "🟠", "moj": "🎬", "josh": "🔥", "capcut": "✂️",
+    "mediafire": "📁", "dropbox": "📦",
 }
 
 
