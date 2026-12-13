@@ -12,6 +12,7 @@ from bot.utils.access import blocked_key, ensure_user
 from bot.utils.helpers import format_remaining, utcnow
 from bot.utils.logchan import log_event
 from bot.utils.notify import notify_admin
+from bot.utils.tg import reply_nopreview
 
 
 def _lang(user):
@@ -129,7 +130,8 @@ async def whoami_cmd(client, message):
     await message.reply_text(
         f"🆔 Aapka Telegram ID: <code>{u.id}</code>\n"
         f"👮 Bot ke hisaab se Admin: <b>{'Haan' if state.is_admin(u.id) else 'Nahi'}</b>\n"
-        f"⚙️ ADMIN_ID env set hai: <b>{'Haan' if config.ADMIN_ID else 'Nahi'}</b>\n\n"
+        f"⚙️ ADMIN_ID env set hai: <b>{'Haan' if config.ADMIN_ID else 'Nahi'}</b>\n"
+        f"🏷 Bot version: <code>{config.BOT_VERSION}</code>\n\n"
         "Agar 'Nahi' aaye to Render me ADMIN_ID ko upar wale ID se same karo."
     )
 
@@ -137,4 +139,4 @@ async def whoami_cmd(client, message):
 @app.on_message(filters.command(["supported", "sites", "platforms"]) & filters.private)
 async def supported_cmd(client, message):
     user, _ = await ensure_user(message.from_user)
-    await message.reply_text(t(_lang(user), "supported"), disable_web_page_preview=True)
+    await reply_nopreview(message, t(_lang(user), "supported"))
