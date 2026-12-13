@@ -7,6 +7,7 @@ from pyrogram.types import BotCommand
 
 from bot import config, database, state
 from bot.client import app
+from bot.menu import USER_COMMANDS
 from bot.services.cleanup import cleanup_all, prepare_cookies
 from bot.services.jobs import worker
 from bot.services.scheduler import scheduler_loop
@@ -50,22 +51,11 @@ async def main():
     me = await app.get_me()
     state.bot_username = me.username or ""
     try:
-        await app.set_bot_commands([
-            BotCommand("start", "Start / शुरू"),
-            BotCommand("myplan", "My plan & limit"),
-            BotCommand("premium", "Premium plans"),
-            BotCommand("settings", "Settings"),
-            BotCommand("history", "Recent downloads"),
-            BotCommand("referral", "Invite & earn Premium"),
-            BotCommand("redeem", "Redeem code"),
-            BotCommand("coupon", "Apply coupon"),
-            BotCommand("help", "Help"),
-            BotCommand("terms", "Terms of use"),
-            BotCommand("privacy", "Privacy"),
-            BotCommand("report", "Report / feedback"),
-        ])
+        await app.set_bot_commands(USER_COMMANDS)
     except Exception as e:
         log.warning("set_bot_commands failed: %s", e)
+    for aid in state.admin_ids():
+        await admin.apply_admin_menu(app, aid, USER_COMMANDS)
 
     for _ in range(config.MAX_CONCURRENT_DOWNLOADS):
         state.spawn(worker(app))
