@@ -14,11 +14,12 @@ PLATFORM_HOSTS = {
     "tiktok": ("tiktok.com",),
     "pinterest": ("pinterest.com", "pin.it"),
     "reddit": ("reddit.com", "redd.it"),
+    "snapchat": ("snapchat.com",),
 }
 
 PLATFORM_EMOJI = {
     "youtube": "▶️", "instagram": "📸", "facebook": "📘", "twitter": "🐦",
-    "tiktok": "🎵", "pinterest": "📌", "reddit": "👽", "other": "🌐",
+    "tiktok": "🎵", "pinterest": "📌", "reddit": "👽", "snapchat": "👻", "other": "🌐",
 }
 
 
