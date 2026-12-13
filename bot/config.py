@@ -27,6 +27,8 @@ def _ids(raw: str):
 
 SUDO_IDS = _ids(os.getenv("SUDO_IDS", ""))                      # extra admins (comma separated)
 
+BOT_VERSION = "2026-12-13-r5"
+
 # ---------- Limits ----------
 MB = 1024 * 1024
 GB = 1024 * MB
