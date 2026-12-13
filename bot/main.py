@@ -71,6 +71,9 @@ async def main():
         state.spawn(worker(app))
     sched = asyncio.create_task(scheduler_loop(app))
     log.info("Bot started as @%s", state.bot_username)
+    log.info("Admin IDs: %s", sorted(state.admin_ids()))
+    if not config.ADMIN_ID:
+        log.warning("ADMIN_ID set nahi hai! Admin commands kaam nahi karenge.")
     await idle()
     sched.cancel()
     await app.stop()
