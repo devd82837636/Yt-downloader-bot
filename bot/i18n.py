@@ -5,6 +5,16 @@ LANGS = {"hi": "🇮🇳 Hinglish", "en": "🇬🇧 English"}
 
 S = {
 "hi": {
+
+ "supported": ("🌐 <b>Supported platforms</b>\n\n▶️ <b>YouTube</b> — videos, Shorts, music\n📸 <b>Instagram</b> — Reels, posts, photos\n"
+               "📘 <b>Facebook</b> — videos, Reels\n🐦 <b>X (Twitter)</b> — videos, GIFs, photos\n🎵 <b>TikTok</b> — videos\n"
+               "📌 <b>Pinterest</b> — videos, images\n👽 <b>Reddit</b> — videos, images\n👻 <b>Snapchat</b> — Spotlight\n"
+               "🎬 <b>Vimeo, Dailymotion, Twitch</b> (clips/VOD), <b>Bilibili</b>\n🎧 <b>SoundCloud, Bandcamp</b> — audio\n"
+               "🖼 <b>Tumblr, Imgur, Streamable</b>\n➕ Aur <b>1000+ websites</b> jinke link se video/audio seedha download ho sakta hai.\n\n"
+               "<b>Kya milega:</b> Video (quality chun ke), MP3 audio, aur images.\n\n"
+               "⚠️ <b>Dhyan do</b>\n• Private ya login wale posts download nahi hote.\n"
+               "• DRM wale platforms (Netflix, Prime Video, Hotstar, Spotify) support nahi hain.\n"
+               "• Kabhi kabhi koi platform limit/block laga deta hai, tab thodi der baad try karo.\n\nBas link bhejo 👇"),
  "banned": "🚫 Aap is bot se ban hain.",
  "maint": "🛠 <b>Bot abhi maintenance me hai.</b>\n{msg}\nThodi der baad try karo.",
  "spam": "⏳ Bahut tez requests! {s} second ruko.",
@@ -12,13 +22,13 @@ S = {
  "welcome": ("👋 <b>Namaste {name}!</b>\n\nMujhe koi bhi link bhejo (Instagram, Facebook, YouTube, X, TikTok, "
              "Pinterest aur bhi) aur main video, audio ya image download kar dunga.\n\n"
              "📌 /myplan - plan aur aaj ki limit\n💎 /premium - Premium (2GB, unlimited)\n"
-             "⚙️ /settings - default quality, language\n🎁 /referral - dosto ko bulao, free Premium pao\n"
+             "⚙️ /settings - default quality, language\n🌐 /supported - kaun kaun si sites chalti hain\n🎁 /referral - dosto ko bulao, free Premium pao\n"
              "❓ /help - madad\n\n<i>Bot use karke aap /terms se agree karte ho.</i>"),
  "help": ("<b>Kaise use karein</b>\n\n1. Koi bhi supported link bhejo\n2. Video quality / MP3 / Images chuno\n"
           "3. File aa jayegi 🎉\n\n<b>Free:</b> {free_size} tak, {free_h}p tak, roz {yt} YouTube + {other} dusre platform files.\n"
           "<b>Premium:</b> 2 GB tak, best quality, unlimited, batch download (ek saath {batch} links), "
           "subtitles/thumbnail, priority queue.\n\n"
-          "<b>Commands</b>\n/myplan /premium /settings /history /referral /redeem /coupon /terms /privacy /report\n\n"
+          "<b>Commands</b>\n/myplan /premium /settings /history /referral /redeem /coupon /supported /terms /privacy /report\n\n"
           "<b>Group me:</b> <code>/dl &lt;link&gt;</code>"),
  "terms": ("📜 <b>Terms of Use</b>\n\n• Ye bot sirf personal use ke liye hai. Sirf wahi content download karo jiska aapko "
            "haq hai ya jo copyright-free hai.\n• Copyrighted ya illegal content ke misuse ki zimmedari user ki hai.\n"
@@ -167,6 +177,16 @@ S = {
  "hist_cleared": "✅ History saaf ho gayi.",
 },
 "en": {
+
+ "supported": ("🌐 <b>Supported platforms</b>\n\n▶️ <b>YouTube</b> — videos, Shorts, music\n📸 <b>Instagram</b> — Reels, posts, photos\n"
+               "📘 <b>Facebook</b> — videos, Reels\n🐦 <b>X (Twitter)</b> — videos, GIFs, photos\n🎵 <b>TikTok</b> — videos\n"
+               "📌 <b>Pinterest</b> — videos, images\n👽 <b>Reddit</b> — videos, images\n👻 <b>Snapchat</b> — Spotlight\n"
+               "🎬 <b>Vimeo, Dailymotion, Twitch</b> (clips/VOD), <b>Bilibili</b>\n🎧 <b>SoundCloud, Bandcamp</b> — audio\n"
+               "🖼 <b>Tumblr, Imgur, Streamable</b>\n➕ Plus <b>1000+ more websites</b> where a video/audio link can be downloaded directly.\n\n"
+               "<b>What you get:</b> video (pick the quality), MP3 audio, and images.\n\n"
+               "⚠️ <b>Please note</b>\n• Private or login-only posts can't be downloaded.\n"
+               "• DRM-protected platforms (Netflix, Prime Video, Hotstar, Spotify) are not supported.\n"
+               "• A platform may sometimes rate-limit or block; try again after a while.\n\nJust send a link 👇"),
  "banned": "🚫 You are banned from this bot.",
  "maint": "🛠 <b>The bot is under maintenance.</b>\n{msg}\nPlease try again later.",
  "spam": "⏳ Too many requests! Wait {s} seconds.",
@@ -174,13 +194,13 @@ S = {
  "welcome": ("👋 <b>Hello {name}!</b>\n\nSend me any link (Instagram, Facebook, YouTube, X, TikTok, Pinterest and more) "
              "and I'll download the video, audio or images for you.\n\n"
              "📌 /myplan - your plan & today's limit\n💎 /premium - Premium (2GB, unlimited)\n"
-             "⚙️ /settings - default quality, language\n🎁 /referral - invite friends, get free Premium\n"
+             "⚙️ /settings - default quality, language\n🌐 /supported - supported websites\n🎁 /referral - invite friends, get free Premium\n"
              "❓ /help - help\n\n<i>By using this bot you agree to /terms.</i>"),
  "help": ("<b>How to use</b>\n\n1. Send any supported link\n2. Pick video quality / MP3 / images\n3. Get your file 🎉\n\n"
           "<b>Free:</b> up to {free_size}, up to {free_h}p, {yt} YouTube + {other} other-platform files per day.\n"
           "<b>Premium:</b> up to 2 GB, best quality, unlimited, batch download ({batch} links at once), "
           "subtitles/thumbnail, priority queue.\n\n"
-          "<b>Commands</b>\n/myplan /premium /settings /history /referral /redeem /coupon /terms /privacy /report\n\n"
+          "<b>Commands</b>\n/myplan /premium /settings /history /referral /redeem /coupon /supported /terms /privacy /report\n\n"
           "<b>In groups:</b> <code>/dl &lt;link&gt;</code>"),
  "terms": ("📜 <b>Terms of Use</b>\n\n• This bot is for personal use only. Download only content you have the right to "
            "or that is copyright-free.\n• Users are responsible for any misuse of copyrighted or illegal content.\n"
@@ -250,93 +270,4 @@ S = {
  "err_unsupported": "❌ This link is not supported.",
  "err_login": "🔐 This platform needs login or a limit was hit. Try again later; the admin has been informed.",
  "err_unavailable": "❌ This video/post is unavailable or was removed.",
- "err_geo": "🌍 This content isn't available in this region.",
- "err_generic": "❌ Couldn't download from this link. Check the link and try again.",
- "err_noimg": "❌ No image found at this link (it may be private or need login/cookies).",
- "err_disk": "⚠️ The server is low on storage right now. Please try again later.",
- "err_nosubs": "❌ No subtitles available for this video.",
- "err_nothumb": "❌ No thumbnail found for this link.",
- "batch_free": "ℹ️ Batch download (many links at once) is a Premium feature. Processing only the first link now.",
- "batch_limit": "ℹ️ Max {n} links are processed at once; the rest were skipped.",
- "batch_start": "📦 <b>Batch started</b>: {n} links",
- "batch_item": "📦 <b>Batch {i}/{n}</b>\n",
- "batch_done": "✅ <b>Batch complete</b>\nSuccess: {ok} • Failed: {fail}",
- "group_usage": "ℹ️ Use: <code>/dl &lt;link&gt;</code> or reply to a message with a link using <code>/dl</code>",
- "prem_active": "✅ Your Premium is active ({t} left). A new plan adds to your time.\n",
- "prem_title": "💎 <b>Premium Plans</b>\n",
- "prem_perks": "✅ Files up to 2 GB\n✅ Best quality (1080p/4K)\n✅ Unlimited downloads\n✅ Batch download, subtitles, thumbnail\n✅ Priority queue\n✅ No force-join\n✅ No promo in captions\n",
- "prem_coupon": "\n🎟 Coupon <b>{code}</b> applied: <b>{pct}% off</b>",
- "prem_choose": "\nChoose a plan 👇",
- "prem_days": "days",
- "pm_pay_title": "💎 <b>{days} days Premium</b>\n\nChoose a payment method:",
- "pm_back": "⬅️ Back",
- "pm_no_plan": "This plan is not available.",
- "pm_upi_off": "UPI is not available right now.",
- "pm_wait": "⏳ One of your payments is being verified. Wait for its result first.",
- "pm_upi_caption": ("📲 <b>UPI Payment</b>\n\nPlan: <b>{days} days</b>\nAmount: <b>₹{amount}</b>{disc}\nUPI ID: <code>{upi}</code>\n\n"
-                    "1️⃣ Scan the QR or send <b>exactly ₹{amount}</b> to the UPI ID above\n"
-                    "2️⃣ After paying, send the <b>screenshot</b> (UTR/Transaction ID visible) here\n\n"
-                    "The admin will verify and activate Premium ✅\n<i>This request expires in {h} hours.</i>"),
- "pm_shot_ok": "✅ <b>Screenshot received!</b>\nPremium will be activated as soon as it's verified, and you'll get a message.",
- "pm_no_awaiting": "ℹ️ First choose a plan and UPI via /premium, then send the screenshot.",
- "pm_dup": "⚠️ This screenshot was already used. Send your new payment screenshot.",
- "pm_err": "⚠️ Something went wrong, start again with /premium.",
- "pm_stars_off": "Stars payment isn't available right now. Please use UPI.",
- "pm_invoice_fail": "❌ Couldn't create the Stars invoice. Try UPI.",
- "pm_invoice_desc": "{days} days of Premium: 2GB files, best quality, unlimited downloads.",
- "rejected": "❌ <b>Your payment could not be verified.</b>\nIf you did pay, try again via /premium with the correct screenshot.",
- "receipt": ("🧾 <b>Payment Receipt</b>\n\nID: <code>{id}</code>\nPlan: <b>{days} days Premium</b>\nPaid: <b>{amount}</b>{coupon}\n"
-             "Method: {method}\nDate: {date} UTC\nExpiry: <b>{until} UTC</b>\n\n🎉 Premium is active! Details: /myplan"),
- "receipt_coupon": "\nCoupon: {code} ({pct}% off)",
- "premium_given": "🎉 <b>Premium activated!</b>\n\n{days} days added. Details: /myplan",
- "remind_1h": "⏰ <b>Your Premium is about to end!</b>\n\nOnly <b>{t}</b> left.\nRenew with /premium.",
- "remind_2d": "🔔 <b>Premium reminder</b>\n\nYour Premium ends in <b>{t}</b>.\nRenew with /premium.",
- "expired": "⌛ <b>Your Premium has ended.</b>\n\nYou're now on the Free plan (720p, 250MB, daily limit).\nGet Premium again with /premium 💎",
- "ref_text": ("🎁 <b>Referral</b>\n\nShare your link with friends. For every <b>{per} new friends</b> who join you get "
-              "<b>{days} days of Premium free</b>!\n\n🔗 <code>{link}</code>\n\n👥 Total referrals: <b>{count}</b>\n"
-              "Until next reward: <b>{left}</b> more"),
- "ref_joined": "👥 A new friend joined with your link! Total referrals: <b>{count}</b>",
- "ref_reward": "🎉 <b>Referral reward!</b> You got {days} days of Premium. Check /myplan.",
- "redeem_usage": "Use: <code>/redeem CODE</code>",
- "redeem_bad": "❌ This code is invalid, already used or expired.",
- "redeem_ok": "🎉 <b>Code redeemed!</b> {days} days of Premium added.\nExpiry: <b>{until} UTC</b>\nDetails: /myplan",
- "redeem_wait": "⏳ Too many wrong attempts. Try again in {s} seconds.",
- "coupon_usage": "Use: <code>/coupon CODE</code> (to remove: <code>/coupon off</code>)",
- "coupon_ok": "✅ Coupon <b>{code}</b> applied: <b>{pct}% off</b>. Open /premium to see discounted prices.",
- "coupon_off": "✅ Coupon removed.",
- "coupon_none": "ℹ️ No coupon applied right now.",
- "coupon_cur": "🎟 Current coupon: <b>{code}</b> ({pct}% off)",
- "coupon_invalid": "❌ Invalid coupon.",
- "coupon_used_up": "❌ This coupon has reached its usage limit.",
- "coupon_already": "❌ You have already used this coupon.",
- "settings_title": "⚙️ <b>Settings</b>\n\nThese apply to every download. Keep 'Ask' to get the menu each time.",
- "st_lang": "🌐 Language: {v}",
- "st_mode": "🎞 Default: {v}",
- "st_quality": "📺 Quality: {v}",
- "st_caption": "💬 Caption: {v}",
- "mode_ask": "Ask",
- "mode_video": "Video",
- "mode_audio": "Audio",
- "on": "ON",
- "off": "OFF",
- "hist_title": "🕘 <b>Recent downloads</b>\n",
- "hist_empty": "🕘 No history yet.",
- "hist_clear": "🗑 Clear history",
- "hist_cleared": "✅ History cleared.",
-},
-}
-
-
-def t(lang, key, **kw):
-    """Text lao. Key na mile to key hi wapas (isi se UserError me raw text bhi chal jata hai)."""
-    s = S.get(lang, S[DEFAULT_LANG]).get(key)
-    if s is None:
-        s = S[DEFAULT_LANG].get(key)
-    if s is None:
-        return key
-    if kw:
-        try:
-            return s.format(**kw)
-        except (KeyError, IndexError):
-            return s
-    return s
+ "
