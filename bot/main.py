@@ -14,7 +14,7 @@ from bot.services.jobs import worker
 from bot.services.scheduler import scheduler_loop
 
 # handlers import karna zaroori hai (decorators yahin register hote hain)
-from bot.handlers import admin, download, fsub, premium, start, user_features  # noqa: F401
+from bot.handlers import admin, download, fsub, menu_buttons, premium, start, user_features  # noqa: F401
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s: %(message)s")
 log = logging.getLogger("main")

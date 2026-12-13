@@ -5,12 +5,24 @@ LANGS = {"hi": "🇮🇳 Hinglish", "en": "🇬🇧 English"}
 
 S = {
 "hi": {
+ "btn_file": "📁 File download",
+ "btn_close": "✖️ Band karo",
+ "btn_source": "🔗 Original",
+ "btn_share": "📤 Bot share karo",
+ "mn_sites": "🌐 Sites",
+ "mn_help": "❓ Help",
+ "mn_plan": "📋 Mera plan",
+ "mn_premium": "💎 Premium",
+ "mn_settings": "⚙️ Settings",
+ "mn_ref": "🎁 Refer & Earn",
+ "mn_back": "⬅️ Menu",
+ "err_folder": "📁 Folder link support nahi hai. Kisi ek file ka link bhejo.",
 
  "supported": ("🌐 <b>Supported platforms</b>\n\n▶️ <b>YouTube</b> — videos, Shorts, music\n📸 <b>Instagram</b> — Reels, posts, photos\n"
                "📘 <b>Facebook</b> — videos, Reels\n🐦 <b>X (Twitter)</b> — videos, GIFs, photos\n🎵 <b>TikTok</b> — videos\n"
                "📌 <b>Pinterest</b> — videos, images\n👽 <b>Reddit</b> — videos, images\n"
                "🎬 <b>Vimeo, Dailymotion, Twitch</b> (clips/VOD), <b>Bilibili</b>\n🎧 <b>SoundCloud, Bandcamp</b> — audio\n"
-               "🖼 <b>Tumblr, Imgur, Streamable</b>\n👻 <b>Snapchat</b> — Spotlight videos\n➕ Aur <b>1000+ websites</b> jinke link se video/audio seedha download ho sakta hai.\n\n"
+               "🖼 <b>Tumblr, Imgur, Streamable</b>\n👻 <b>Snapchat</b> — Spotlight videos\n🧪 <b>Naye (beta):</b> Threads, ShareChat, Moj, Josh, CapCut videos • MediaFire, Dropbox files\n➕ Aur <b>1000+ websites</b> jinke link se video/audio seedha download ho sakta hai.\n\n"
                "<b>Kya milega:</b> Video (quality chun ke), MP3 audio, aur images.\n\n"
                "⚠️ <b>Dhyan do</b>\n• Private ya login wale posts download nahi hote.\n"
                "• DRM wale platforms (Netflix, Prime Video, Hotstar, Spotify) support nahi hain.\n"
@@ -177,12 +189,24 @@ S = {
  "hist_cleared": "✅ History saaf ho gayi.",
 },
 "en": {
+ "btn_file": "📁 Download file",
+ "btn_close": "✖️ Close",
+ "btn_source": "🔗 Original",
+ "btn_share": "📤 Share bot",
+ "mn_sites": "🌐 Sites",
+ "mn_help": "❓ Help",
+ "mn_plan": "📋 My plan",
+ "mn_premium": "💎 Premium",
+ "mn_settings": "⚙️ Settings",
+ "mn_ref": "🎁 Refer & Earn",
+ "mn_back": "⬅️ Menu",
+ "err_folder": "📁 Folder links aren't supported. Send a single file link.",
 
  "supported": ("🌐 <b>Supported platforms</b>\n\n▶️ <b>YouTube</b> — videos, Shorts, music\n📸 <b>Instagram</b> — Reels, posts, photos\n"
                "📘 <b>Facebook</b> — videos, Reels\n🐦 <b>X (Twitter)</b> — videos, GIFs, photos\n🎵 <b>TikTok</b> — videos\n"
                "📌 <b>Pinterest</b> — videos, images\n👽 <b>Reddit</b> — videos, images\n"
                "🎬 <b>Vimeo, Dailymotion, Twitch</b> (clips/VOD), <b>Bilibili</b>\n🎧 <b>SoundCloud, Bandcamp</b> — audio\n"
-               "🖼 <b>Tumblr, Imgur, Streamable</b>\n👻 <b>Snapchat</b> — Spotlight videos\n➕ Plus <b>1000+ more websites</b> where a video/audio link can be downloaded directly.\n\n"
+               "🖼 <b>Tumblr, Imgur, Streamable</b>\n👻 <b>Snapchat</b> — Spotlight videos\n🧪 <b>New (beta):</b> Threads, ShareChat, Moj, Josh, CapCut videos • MediaFire, Dropbox files\n➕ Plus <b>1000+ more websites</b> where a video/audio link can be downloaded directly.\n\n"
                "<b>What you get:</b> video (pick the quality), MP3 audio, and images.\n\n"
                "⚠️ <b>Please note</b>\n• Private or login-only posts can't be downloaded.\n"
                "• DRM-protected platforms (Netflix, Prime Video, Hotstar, Spotify) are not supported.\n"

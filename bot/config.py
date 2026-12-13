@@ -27,7 +27,7 @@ def _ids(raw: str):
 
 SUDO_IDS = _ids(os.getenv("SUDO_IDS", ""))                      # extra admins (comma separated)
 
-BOT_VERSION = "2026-12-13-r7"
+BOT_VERSION = "2026-12-13-r8"
 # YouTube player clients ko zabardasti set karna ho to (comma separated), jaise: tv,web_safari
 YT_PLAYER_CLIENTS = [c.strip() for c in os.getenv("YT_PLAYER_CLIENTS", "").split(",") if c.strip()]
 
