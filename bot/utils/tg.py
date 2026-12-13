@@ -18,15 +18,15 @@ async def safe_edit(msg, text, reply_markup=None):
 
 
 async def _no_preview(fn, *args, **kw):
-    """Link preview band karke bhejo. Library version ke hisaab se kwarg alag ho sakta hai."""
-    try:
-        return await fn(*args, disable_web_page_preview=True, **kw)
-    except TypeError:
-        pass
+    """Link preview band karke bhejo. Naya parameter pehle, purane library versions ke liye fallback."""
     try:
         from pyrogram.types import LinkPreviewOptions
         return await fn(*args, link_preview_options=LinkPreviewOptions(is_disabled=True), **kw)
     except (TypeError, ImportError):
+        pass
+    try:
+        return await fn(*args, disable_web_page_preview=True, **kw)
+    except TypeError:
         return await fn(*args, **kw)
 
 
