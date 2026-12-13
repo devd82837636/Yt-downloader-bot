@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import shutil
 
 from aiohttp import web
 from pyrogram import idle
@@ -61,7 +62,11 @@ async def main():
         state.spawn(worker(app))
     sched = asyncio.create_task(scheduler_loop(app))
     log.info("Bot started as @%s", state.bot_username)
-    log.info("Admin IDs: %s", sorted(state.admin_ids()))
+    log.info("Version %s | Admin IDs: %s", config.BOT_VERSION, sorted(state.admin_ids()))
+    if shutil.which("deno"):
+        log.info("JS runtime (deno) mil gaya: YouTube formats poore chalenge")
+    else:
+        log.warning("Deno NAHI mila! YouTube ke kuch formats/quality kaam nahi karenge. Dockerfile check karo.")
     if not config.ADMIN_ID:
         log.warning("ADMIN_ID set nahi hai! Admin commands kaam nahi karenge.")
     await idle()
