@@ -19,6 +19,29 @@ def _lang(user):
     return (user or {}).get("lang", "hi")
 
 
+def help_text(lang):
+    f = config.FREE
+    return t(lang, "help", free_size=f["size_label"], free_h=f["max_height"],
+             yt=f["yt_per_day"], other=f["other_per_day"], batch=config.BATCH_MAX)
+
+
+def plan_text(user):
+    lang = _lang(user)
+    lim = get_limits(user)
+    yt_left, other_left = remaining(user)
+    unl = t(lang, "unlimited")
+    lines = [t(lang, "plan_title", name=lim["name"])]
+    if db.is_premium(user):
+        lines.append(t(lang, "time_left", t=format_remaining(user["premium_until"] - utcnow())))
+    lines.append(t(lang, "max_file", v=lim["size_label"]))
+    lines.append(t(lang, "max_q", v=f"{lim['max_height']}p" if lim["max_height"] else t(lang, "best")))
+    lines.append(t(lang, "yt_left", v=unl if yt_left is None else yt_left))
+    lines.append(t(lang, "other_left", v=unl if other_left is None else other_left))
+    if not is_prem(user):
+        lines.append(t(lang, "upgrade_hint"))
+    return "\n".join(lines)
+
+
 async def _handle_referral(client, new_user_id: int, referrer_id: int):
     ref = await db.register_referral(new_user_id, referrer_id)
     if not ref:
@@ -52,16 +75,15 @@ async def start_cmd(client, message):
     key = blocked_key(user, u.id)
     if key == "banned":
         return await message.reply_text(t(_lang(user), "banned"))
-    await message.reply_text(t(_lang(user), "welcome", name=escape(u.first_name or "dost")))
+    from bot.handlers.menu_buttons import home_markup
+    await message.reply_text(t(_lang(user), "welcome", name=escape(u.first_name or "dost")),
+                             reply_markup=home_markup(_lang(user)))
 
 
 @app.on_message(filters.command("help") & filters.private)
 async def help_cmd(client, message):
     user, _ = await ensure_user(message.from_user)
-    f = config.FREE
-    await message.reply_text(t(
-        _lang(user), "help", free_size=f["size_label"], free_h=f["max_height"],
-        yt=f["yt_per_day"], other=f["other_per_day"], batch=config.BATCH_MAX))
+    await message.reply_text(help_text(_lang(user)))
 
 
 @app.on_message(filters.command("myplan") & filters.private)
@@ -71,19 +93,7 @@ async def myplan_cmd(client, message):
     key = blocked_key(user, message.from_user.id)
     if key == "banned":
         return await message.reply_text(t(lang, "banned"))
-    lim = get_limits(user)
-    yt_left, other_left = remaining(user)
-    unl = t(lang, "unlimited")
-    lines = [t(lang, "plan_title", name=lim["name"])]
-    if db.is_premium(user):
-        lines.append(t(lang, "time_left", t=format_remaining(user["premium_until"] - utcnow())))
-    lines.append(t(lang, "max_file", v=lim["size_label"]))
-    lines.append(t(lang, "max_q", v=f"{lim['max_height']}p" if lim["max_height"] else t(lang, "best")))
-    lines.append(t(lang, "yt_left", v=unl if yt_left is None else yt_left))
-    lines.append(t(lang, "other_left", v=unl if other_left is None else other_left))
-    if not is_prem(user):
-        lines.append(t(lang, "upgrade_hint"))
-    await message.reply_text("\n".join(lines))
+    await message.reply_text(plan_text(user))
 
 
 @app.on_message(filters.command("terms") & filters.private)

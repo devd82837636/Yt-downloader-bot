@@ -51,6 +51,12 @@ def build_choice(user, data, token, platform):
     if data["kind"] == "images":
         lines.append(t(lang, "images_found", n=data["count"]))
         rows.append([B(t(lang, "btn_images", n=data["count"]), callback_data=f"dl:{token}:i:0")])
+    elif data["kind"] == "file":
+        size = data.get("size")
+        lock = choice.lock_code(0, size, lim, prem)
+        label = t(lang, "btn_file") + (f" • {format_size(size)}" if size else "")
+        rows.append([B(("🔒 " if lock else "") + label,
+                       callback_data=f"lk:{lock}" if lock else f"dl:{token}:f:0")])
     else:
         lines.append(t(lang, "choice_ask"))
         row = []
@@ -84,6 +90,7 @@ def build_choice(user, data, token, platform):
                            callback_data=f"dl:{token}:s:0" if prem else "lk:p"))
         if extra:
             rows.append(extra)
+    rows.append([B(t(lang, "btn_close"), callback_data=f"cl:{token}")])
     return "\n".join(lines), M(rows)
 
 
@@ -110,9 +117,11 @@ async def launch(client, user, p, mode, q, status):
         est, q = data.get("audio_size"), 0
     elif mode == "v":
         est = next((o["size"] for o in data.get("options", []) if o["q"] == q), None)
+    elif mode == "f":
+        est, q = data.get("size"), 0
     else:
         est, q = None, 0
-    lock = choice.lock_code(q if mode == "v" else 0, est if mode in ("v", "a") else None, lim, prem)
+    lock = choice.lock_code(q if mode == "v" else 0, est if mode in ("v", "a", "f") else None, lim, prem)
     if lock:
         return f"lock_{lock}", {"size": config.FREE["size_label"]}
     if state.queue.qsize() >= config.QUEUE_MAX:
@@ -267,7 +276,7 @@ async def on_download(client, cq):
     try:
         _, token, mode, q = cq.data.split(":")
         q = int(q)
-        if mode not in ("v", "a", "i", "t", "s"):
+        if mode not in ("v", "a", "i", "f", "t", "s"):
             raise ValueError
     except ValueError:
         return await cq.answer(t(lang, "bad_req"), show_alert=True)

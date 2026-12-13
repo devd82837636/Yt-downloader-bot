@@ -22,11 +22,15 @@ async def referral_cmd(client, message):
     u = message.from_user
     user, _ = await ensure_user(u)
     lang = user.get("lang", "hi")
+    await message.reply_text(referral_text(user, u.id))
+
+
+def referral_text(user, uid):
     count = user.get("ref_count", 0)
     left = config.REF_PER_REWARD - (count % config.REF_PER_REWARD)
-    link = f"https://t.me/{state.bot_username}?start=ref_{u.id}"
-    await message.reply_text(t(lang, "ref_text", per=config.REF_PER_REWARD, days=config.REF_REWARD_DAYS,
-                               link=link, count=count, left=left))
+    link = f"https://t.me/{state.bot_username}?start=ref_{uid}"
+    return t(user.get("lang", "hi"), "ref_text", per=config.REF_PER_REWARD, days=config.REF_REWARD_DAYS,
+             link=link, count=count, left=left)
 
 
 # -------------------------------------------------------------------- redeem
@@ -123,6 +127,7 @@ def _settings_view(user):
         [B(t(lang, "st_mode", v=t(lang, f"mode_{mode}")), callback_data="st:mode")],
         [B(t(lang, "st_quality", v=qlabel), callback_data="st:q")],
         [B(t(lang, "st_caption", v=cap), callback_data="st:cap")],
+        [B(t(lang, "mn_back"), callback_data="mn:home")],
     ]
     return t(lang, "settings_title"), M(rows)
 
