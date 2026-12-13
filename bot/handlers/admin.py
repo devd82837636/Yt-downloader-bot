@@ -9,12 +9,14 @@ from datetime import datetime
 from bson import json_util
 from pyrogram import filters
 from pyrogram.errors import FloodWait
+from pyrogram.types import BotCommand, BotCommandScopeChat
 
 from bot import config, state
 from bot import database as db
 from bot.client import app
 from bot.handlers.premium import send_review_card
 from bot.i18n import t
+from bot.menu import USER_COMMANDS
 from bot.services import fsub
 from bot.utils.filters_ext import admin_only, owner_only
 from bot.utils.helpers import format_remaining, utcnow
@@ -29,19 +31,82 @@ def _id_arg(args, idx=1):
     return None
 
 
-@app.on_message(filters.command("adminhelp") & admin_only)
-async def adminhelp_cmd(client, message):
-    await message.reply_text(
-        "<b>Admin commands</b>\n\n"
-        "<b>Premium</b>\n/addpremium &lt;user_id&gt; &lt;days&gt;\n/removepremium &lt;user_id&gt;\n/checkuser &lt;user_id&gt;\n"
-        "/pending - pending UPI payments\n\n"
-        "<b>Users</b>\n/ban &lt;id&gt;  /unban &lt;id&gt;\n/stats\n/broadcast &lt;text&gt; (ya reply karke)\n\n"
-        "<b>Codes &amp; coupons</b>\n/gencode &lt;days&gt; [count] [max_uses]\n/codes  /delcode &lt;code&gt;\n"
-        "/addcoupon &lt;CODE&gt; &lt;percent&gt; &lt;max_uses&gt;\n/coupons  /delcoupon &lt;CODE&gt;\n\n"
-        "<b>Force-sub</b>\n/addfsub &lt;chat_id|@username&gt; &lt;join|request&gt;\n/removefsub &lt;chat_id&gt;\n/listfsub\n\n"
-        "<b>Bot</b>\n/maintenance on|off [message]\n\n"
-        "<b>Sirf owner</b>\n/addsudo &lt;id&gt;  /delsudo &lt;id&gt;  /sudolist\n/updateytdlp [force]\n/backup"
-    )
+ADMIN_HELP = (
+    "👮 <b>Admin Panel</b>\n"
+    "<i>Ye saare commands sirf admins ke liye hain (private chat me).</i>\n\n"
+
+    "💎 <b>Premium</b>\n"
+    "/addpremium &lt;user_id&gt; &lt;days&gt; — kisi ko bhi premium do\n"
+    "/removepremium &lt;user_id&gt; — premium hatao\n"
+    "/checkuser &lt;user_id&gt; — plan, usage, referrals dekho\n"
+    "/pending — approve hone wali UPI payments\n\n"
+
+    "👥 <b>Users</b>\n"
+    "/stats — users, premium, kamai, queue\n"
+    "/ban &lt;user_id&gt; — ban karo\n"
+    "/unban &lt;user_id&gt; — unban karo\n"
+    "/broadcast &lt;text&gt; — sabko message (ya kisi message ko reply karke)\n\n"
+
+    "🎟 <b>Redeem codes</b>\n"
+    "/gencode &lt;days&gt; [count] [max_uses] — codes banao\n"
+    "/codes — codes ki list\n"
+    "/delcode &lt;CODE&gt; — code hatao\n\n"
+
+    "🏷 <b>Coupons (discount)</b>\n"
+    "/addcoupon &lt;CODE&gt; &lt;percent&gt; &lt;max_uses&gt; — coupon banao\n"
+    "/coupons — coupons ki list\n"
+    "/delcoupon &lt;CODE&gt; — coupon hatao\n\n"
+
+    "📢 <b>Force-subscribe</b>\n"
+    "/addfsub &lt;chat_id|@username&gt; &lt;join|request&gt; — channel jodo\n"
+    "/removefsub &lt;chat_id&gt; — channel hatao\n"
+    "/listfsub — channels ki list\n\n"
+
+    "🛠 <b>Bot</b>\n"
+    "/maintenance on [message] — maintenance chalu\n"
+    "/maintenance off — maintenance band\n"
+    "/whoami — apna ID aur admin status\n\n"
+
+    "🔑 <b>Sirf Owner</b>\n"
+    "/addsudo &lt;user_id&gt; — naya admin banao\n"
+    "/delsudo &lt;user_id&gt; — admin hatao\n"
+    "/sudolist — sab admins\n"
+    "/updateytdlp [force] — yt-dlp update + restart\n"
+    "/backup — MongoDB backup file"
+)
+
+ADMIN_MENU = [
+    BotCommand("admin", "Admin panel (sare commands)"),
+    BotCommand("stats", "Bot stats"),
+    BotCommand("pending", "Pending UPI payments"),
+    BotCommand("addpremium", "Premium do (id, days)"),
+    BotCommand("removepremium", "Premium hatao"),
+    BotCommand("checkuser", "User ki details"),
+    BotCommand("ban", "User ban"),
+    BotCommand("unban", "User unban"),
+    BotCommand("broadcast", "Sabko message"),
+    BotCommand("gencode", "Redeem codes banao"),
+    BotCommand("codes", "Codes list"),
+    BotCommand("addcoupon", "Coupon banao"),
+    BotCommand("coupons", "Coupons list"),
+    BotCommand("addfsub", "Force-sub channel jodo"),
+    BotCommand("listfsub", "Force-sub list"),
+    BotCommand("maintenance", "Maintenance on/off"),
+]
+
+
+async def apply_admin_menu(client, user_id: int, user_commands):
+    """Admin ke '/' menu me user commands + admin commands dikhao."""
+    try:
+        await client.set_bot_commands(
+            list(ADMIN_MENU) + list(user_commands), scope=BotCommandScopeChat(user_id))
+    except Exception as e:
+        log.warning("admin menu set failed for %s: %s", user_id, e)
+
+
+@app.on_message(filters.command(["admin", "adminhelp"]) & admin_only)
+async def admin_cmd(client, message):
+    await message.reply_text(ADMIN_HELP)
 
 
 # ---------------------------------------------------------------- premium
@@ -301,7 +366,8 @@ async def addsudo_cmd(client, message):
         return await message.reply_text("Use: <code>/addsudo &lt;user_id&gt;</code>")
     await db.add_sudo(user_id)
     state.sudo.add(user_id)
-    await message.reply_text(f"✅ <code>{user_id}</code> ab admin (sudo) hai.")
+    await apply_admin_menu(client, user_id, USER_COMMANDS)
+    await message.reply_text(f"✅ <code>{user_id}</code> ab admin (sudo) hai. Unhe /admin bhejne ko bolo.")
 
 
 @app.on_message(filters.command("delsudo") & owner_only)
