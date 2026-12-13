@@ -32,11 +32,22 @@ def cancel_markup(job):
     )
 
 
+def result_markup(job):
+    """Bheji gayi file ke neeche wale buttons."""
+    row = []
+    if job["mode"] != "f" and str(job.get("url", "")).startswith("http"):
+        row.append(InlineKeyboardButton(t(job["lang"], "btn_source"), url=job["url"]))
+    if state.bot_username:
+        row.append(InlineKeyboardButton(
+            t(job["lang"], "btn_share"), url=f"https://t.me/share/url?url=https://t.me/{state.bot_username}"))
+    return InlineKeyboardMarkup([row]) if row else None
+
+
 def _caption(job) -> str:
     """Title + (Free users ke liye promo line). Premium ke caption me promo nahi."""
     parts = []
     if job.get("caption_on", True) and job.get("title"):
-        parts.append(f"🎬 {escape(job['title'].strip())[:300]}")
+        parts.append(f"{'📁' if job.get('mode') == 'f' else '🎬'} {escape(job['title'].strip())[:300]}")
     if not job["premium"]:
         footer = config.PROMO_TEXT or (f"🤖 @{state.bot_username}" if state.bot_username else "")
         if footer:
@@ -151,14 +162,15 @@ async def _try_cache(client, job) -> bool:
         return False
     cap = _caption(job) or None
     chat = job["chat_id"]
+    buttons = result_markup(job)
     try:
         ft = doc["ftype"]
         if ft == "video":
-            await client.send_video(chat, doc["file_id"], caption=cap, supports_streaming=True)
+            await client.send_video(chat, doc["file_id"], caption=cap, supports_streaming=True, reply_markup=buttons)
         elif ft == "audio":
-            await client.send_audio(chat, doc["file_id"], caption=cap)
+            await client.send_audio(chat, doc["file_id"], caption=cap, reply_markup=buttons)
         else:
-            await client.send_document(chat, doc["file_id"], caption=cap)
+            await client.send_document(chat, doc["file_id"], caption=cap, reply_markup=buttons)
     except Exception:
         await db.delete_cached(key)
         return False
@@ -200,7 +212,16 @@ async def _process_item(client, job):
         # --- sab kuch temp folder ke andar; with-block khatam = file delete ---
         with temp_workdir(uid) as workdir:
             _check_disk(est)
-            if mode == "i":
+            if mode == "f":
+                prog = downloader.Progress(loop, edit, lim["max_size"], job, lang)
+                path = await downloader.download_file(job["url"], workdir, lim["max_size"], prog)
+                _raise_if_cancelled(job)
+                await edit(t(lang, "up_title"))
+                await client.send_document(
+                    job["chat_id"], path, caption=_caption(job) or None, reply_markup=result_markup(job),
+                    progress=uploader.make_upload_progress(client, ctx))
+                _raise_if_cancelled(job)
+            elif mode == "i":
                 files = await downloader.download_images(job["url"], workdir, lim["max_size"])
                 _raise_if_cancelled(job)
                 await edit(t(lang, "up_title"))
@@ -220,7 +241,8 @@ async def _process_item(client, job):
                 await edit(t(lang, "up_title"))
                 msg = await uploader.send_media(
                     client, job["chat_id"], path, mode=mode, caption=_caption(job) or None,
-                    ctx=ctx, workdir=workdir, title=job.get("title"))
+                    ctx=ctx, workdir=workdir, title=job.get("title"),
+                    markup=result_markup(job))
                 info = uploader.media_info(msg) if msg else None
                 if info:
                     ftype, file_id, size = info

@@ -11,7 +11,7 @@ import yt_dlp
 
 from bot import config, state
 from bot.i18n import t
-from bot.services import snapchat
+from bot.services import files, sites, snapchat
 from bot.utils.helpers import format_size, format_speed, progress_bar
 
 log = logging.getLogger(__name__)
@@ -79,9 +79,20 @@ def _base_opts(client=None) -> dict:
     return opts
 
 
-def _extract(url: str, client=None):
+def _custom(url: str):
+    """Jin sites ka video link hum khud nikalte hain."""
     if snapchat.is_snapchat(url):
-        return snapchat.extract(url)
+        return snapchat
+    if sites.site_of(url):
+        return sites
+    return None
+
+
+def _extract(url: str, client=None):
+    if files.host_of(url):
+        return {"title": files.info(url)["title"], "extractor_key": files.host_of(url), "formats": []}
+    if _custom(url):
+        return _custom(url).extract(url)
     with yt_dlp.YoutubeDL(_base_opts(client)) as ydl:
         return ydl.extract_info(url, download=False)
 
@@ -308,6 +319,9 @@ def summarize(info: dict) -> dict:
 async def analyze(url: str, platform: str) -> dict:
     """Link check: video mila to 'video' dict, nahi to images (gallery-dl) try karta hai."""
     first_error = None
+    if files.host_of(url):
+        data = await asyncio.get_running_loop().run_in_executor(None, files.info, url)
+        return {"kind": "file", "title": data["title"], "size": data["size"], "duration": 0, "base": f"file:{url}"}
     try:
         info = await (_fetch_youtube(url) if platform == "youtube" else fetch_info(url))
         if info.get("_type") == "playlist":
@@ -407,8 +421,8 @@ def _download_sync(url, workdir, mode, q, vertical, max_size, hook):
     else:
         opts["format"] = _selector(q, vertical)
     with yt_dlp.YoutubeDL(opts) as ydl:
-        if snapchat.is_snapchat(url):
-            return ydl.process_ie_result(snapchat.extract(url), download=True)
+        if _custom(url):
+            return ydl.process_ie_result(_custom(url).extract(url), download=True)
         return ydl.extract_info(url, download=True)
 
 
@@ -443,6 +457,15 @@ async def download_media(url, workdir, mode, q, vertical, max_size, progress):
     return path
 
 
+async def download_file(url, workdir, max_size, progress):
+    """MediaFire / Dropbox: file jaisi hai waisi."""
+    loop = asyncio.get_running_loop()
+    try:
+        return await loop.run_in_executor(None, files.download, url, workdir, max_size, progress)
+    except _CancelledByUser:
+        raise JobCancelled()
+
+
 # ------------------------------------------------- thumbnail / subtitles
 def _extra_sync(url, workdir, mode):
     opts = _base_opts()
@@ -461,8 +484,8 @@ def _extra_sync(url, workdir, mode):
             "postprocessors": [{"key": "FFmpegSubtitlesConvertor", "format": "srt"}],
         })
     with yt_dlp.YoutubeDL(opts) as ydl:
-        if snapchat.is_snapchat(url):
-            ydl.process_ie_result(snapchat.extract(url), download=True)
+        if _custom(url):
+            ydl.process_ie_result(_custom(url).extract(url), download=True)
         else:
             ydl.extract_info(url, download=True)
 
@@ -534,6 +557,8 @@ def friendly_error(e: Exception):
     """(i18n key, admin ko batana hai ya nahi)"""
     if isinstance(e, UserError):
         return str(e), False
+    if isinstance(e, sites.SiteError) and e.key:
+        return e.key, False
     s = _ANSI.sub("", str(e)).lower()
     if "not a bot" in s or "sign in to confirm" in s or "player response" in s:
         return "err_youtube", True

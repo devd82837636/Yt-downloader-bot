@@ -20,6 +20,8 @@ def auto_choice(user, data, lim, prem, force=False):
         return None
     if data["kind"] == "images":
         return ("i", 0)
+    if data["kind"] == "file":
+        return ("f", 0) if lock_code(0, data.get("size"), lim, prem) is None else None
 
     audio_ok = lock_code(0, data.get("audio_size"), lim, prem) is None
     if pm == "audio":

@@ -72,8 +72,10 @@ async def make_thumb(path: str, workdir: str):
     return out if os.path.exists(out) and os.path.getsize(out) > 0 else None
 
 
-async def _send_video(client, chat_id, path, caption, meta, thumb, progress):
+async def _send_video(client, chat_id, path, caption, meta, thumb, progress, markup=None):
     kw = {"supports_streaming": True, "progress": progress}
+    if markup:
+        kw["reply_markup"] = markup
     if caption:
         kw["caption"] = caption
     if meta["duration"]:
@@ -89,14 +91,15 @@ async def _send_video(client, chat_id, path, caption, meta, thumb, progress):
     return await client.send_video(chat_id, path, **kw)
 
 
-async def send_media(client, chat_id, path, *, mode, caption, ctx, workdir, title=None):
+async def send_media(client, chat_id, path, *, mode, caption, ctx, workdir, title=None, markup=None):
     """Ek video/audio file bhejta hai. Video fail ho to document ke roop me."""
     progress = make_upload_progress(client, ctx)
     ext = path.rsplit(".", 1)[-1].lower()
     meta = await probe(path)
     msg = None
+    extra = {"reply_markup": markup} if markup else {}
     if mode == "a" or ext in AUDIO_EXTS:
-        kw = {"progress": progress}
+        kw = {"progress": progress, **extra}
         if caption:
             kw["caption"] = caption
         if title:
@@ -108,13 +111,13 @@ async def send_media(client, chat_id, path, *, mode, caption, ctx, workdir, titl
         if ext in VIDEO_EXTS:
             thumb = await make_thumb(path, workdir)
             try:
-                msg = await _send_video(client, chat_id, path, caption, meta, thumb, progress)
+                msg = await _send_video(client, chat_id, path, caption, meta, thumb, progress, markup)
             except Exception:
                 if is_cancelled(ctx["job"]):
                     raise JobCancelled()
                 msg = None
         if msg is None and not is_cancelled(ctx["job"]):
-            kw = {"progress": progress}
+            kw = {"progress": progress, **extra}
             if caption:
                 kw["caption"] = caption
             msg = await client.send_document(chat_id, path, **kw)
