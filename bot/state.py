@@ -5,6 +5,7 @@ from bot import config
 
 bot_username = ""
 cookies_path = None
+yt_client = None           # jo YouTube player client pichli baar chala tha (auto-yaad)
 
 maintenance = False
 maintenance_msg = ""
