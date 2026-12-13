@@ -8,7 +8,7 @@ S = {
 
  "supported": ("🌐 <b>Supported platforms</b>\n\n▶️ <b>YouTube</b> — videos, Shorts, music\n📸 <b>Instagram</b> — Reels, posts, photos\n"
                "📘 <b>Facebook</b> — videos, Reels\n🐦 <b>X (Twitter)</b> — videos, GIFs, photos\n🎵 <b>TikTok</b> — videos\n"
-               "📌 <b>Pinterest</b> — videos, images\n👽 <b>Reddit</b> — videos, images\n👻 <b>Snapchat</b> — Spotlight\n"
+               "📌 <b>Pinterest</b> — videos, images\n👽 <b>Reddit</b> — videos, images\n"
                "🎬 <b>Vimeo, Dailymotion, Twitch</b> (clips/VOD), <b>Bilibili</b>\n🎧 <b>SoundCloud, Bandcamp</b> — audio\n"
                "🖼 <b>Tumblr, Imgur, Streamable</b>\n➕ Aur <b>1000+ websites</b> jinke link se video/audio seedha download ho sakta hai.\n\n"
                "<b>Kya milega:</b> Video (quality chun ke), MP3 audio, aur images.\n\n"
@@ -180,7 +180,7 @@ S = {
 
  "supported": ("🌐 <b>Supported platforms</b>\n\n▶️ <b>YouTube</b> — videos, Shorts, music\n📸 <b>Instagram</b> — Reels, posts, photos\n"
                "📘 <b>Facebook</b> — videos, Reels\n🐦 <b>X (Twitter)</b> — videos, GIFs, photos\n🎵 <b>TikTok</b> — videos\n"
-               "📌 <b>Pinterest</b> — videos, images\n👽 <b>Reddit</b> — videos, images\n👻 <b>Snapchat</b> — Spotlight\n"
+               "📌 <b>Pinterest</b> — videos, images\n👽 <b>Reddit</b> — videos, images\n"
                "🎬 <b>Vimeo, Dailymotion, Twitch</b> (clips/VOD), <b>Bilibili</b>\n🎧 <b>SoundCloud, Bandcamp</b> — audio\n"
                "🖼 <b>Tumblr, Imgur, Streamable</b>\n➕ Plus <b>1000+ more websites</b> where a video/audio link can be downloaded directly.\n\n"
                "<b>What you get:</b> video (pick the quality), MP3 audio, and images.\n\n"
