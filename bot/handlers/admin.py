@@ -406,7 +406,7 @@ async def updateytdlp_cmd(client, message):
     ver = "import yt_dlp.version as v;print(v.__version__)"
     before = await _py(ver)
     proc = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "pip", "install", "-U", "--no-cache-dir", "yt-dlp", "gallery-dl",
+        sys.executable, "-m", "pip", "install", "-U", "--no-cache-dir", "yt-dlp[default]", "gallery-dl",
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     out, _ = await asyncio.wait_for(proc.communicate(), 300)
     if proc.returncode != 0:
