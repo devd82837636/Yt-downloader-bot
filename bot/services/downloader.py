@@ -1,12 +1,14 @@
 import asyncio
+import importlib.metadata
 import logging
 import os
 import re
+import shutil
 import time
 
 import yt_dlp
 
-from bot import state
+from bot import config, state
 from bot.i18n import t
 from bot.utils.helpers import format_size, format_speed, progress_bar
 
@@ -41,7 +43,22 @@ class _CancelledByUser(_CancelBase):
 
 
 # ------------------------------------------------------------------ yt-dlp
-def _base_opts() -> dict:
+YT_FALLBACK_CLIENTS = ["tv", "web_safari", "mweb", "android_vr"]
+YT_CHECK_CLIENTS = ["default", "tv", "web_safari", "mweb", "android_vr", "ios", "web_embedded"]
+
+
+def _yt_clients(client=None):
+    """client: None = bot ki yaad/config; 'default' = koi override nahi; warna us client ko."""
+    if client == "default":
+        return None
+    if client:
+        return [client]
+    if state.yt_client:
+        return [state.yt_client]
+    return config.YT_PLAYER_CLIENTS or None
+
+
+def _base_opts(client=None) -> dict:
     opts = {
         "quiet": True,
         "no_warnings": True,
@@ -54,17 +71,126 @@ def _base_opts() -> dict:
     }
     if state.cookies_path:
         opts["cookiefile"] = state.cookies_path
+    clients = _yt_clients(client)
+    if clients:
+        opts["extractor_args"] = {"youtube": {"player_client": clients}}
     return opts
 
 
-def _extract(url: str):
-    with yt_dlp.YoutubeDL(_base_opts()) as ydl:
+def _extract(url: str, client=None):
+    with yt_dlp.YoutubeDL(_base_opts(client)) as ydl:
         return ydl.extract_info(url, download=False)
 
 
-async def fetch_info(url: str):
+async def fetch_info(url: str, client=None):
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, _extract, url)
+    return await loop.run_in_executor(None, _extract, url, client)
+
+
+def _retryable(e: Exception) -> bool:
+    """Kya dusra YouTube client try karne se fayda ho sakta hai (block/extract fail)."""
+    s = _ANSI.sub("", str(e)).lower()
+    return is_auth_error(e) or any(x in s for x in ("player response", "http error 403", "http error 429", "po token"))
+
+
+async def _fetch_youtube(url: str):
+    """
+    YouTube: pehle yaad rakha hua client, phir default, phir fallback clients.
+    Jo chal jaye use yaad rakhta hai (download bhi usi se hoga).
+    """
+    order = [state.yt_client] if state.yt_client else []
+    order += ["default"] + [c for c in YT_FALLBACK_CLIENTS if c not in order]
+    last = None
+    for c in order:
+        try:
+            info = await asyncio.wait_for(fetch_info(url, c), 30)
+            if c == "default":
+                state.yt_client = None
+            else:
+                state.yt_client = c
+            return info
+        except asyncio.TimeoutError as e:
+            last = e
+        except Exception as e:
+            last = e
+            if not _retryable(e):
+                raise
+    raise last
+
+
+# ----------------------------------------------------------- diagnostics
+def _cookie_report() -> str:
+    path = state.cookies_path
+    if not path or not os.path.isfile(path):
+        return "🍪 Cookies: <b>set nahi hain</b> (COOKIES_PATH khali ya file nahi mili)"
+    names, n = set(), 0
+    for line in open(path, encoding="utf-8", errors="ignore"):
+        line = line.rstrip("\n")
+        if line.startswith("#HttpOnly_"):
+            line = line[len("#HttpOnly_"):]
+        elif line.startswith("#") or not line.strip():
+            continue
+        parts = line.split("\t")
+        if len(parts) >= 7 and "youtube.com" in parts[0]:
+            n += 1
+            names.add(parts[5])
+    login = bool(names & {"LOGIN_INFO", "__Secure-3PSID", "__Secure-1PSID", "SAPISID", "SID"})
+    src = config.COOKIES_PATH
+    age = (time.time() - os.path.getmtime(src)) / 86400 if src and os.path.isfile(src) else None
+    return (f"🍪 Cookies: <b>{n}</b> youtube.com cookies • login cookies: <b>{'Haan' if login else 'NAHI (logged-in nahi lag rahi)'}</b>"
+            + (f" • file {age:.0f} din purani" if age is not None else ""))
+
+
+async def env_report() -> str:
+    try:
+        from yt_dlp.version import __version__ as ytv
+    except Exception:
+        ytv = "?"
+    try:
+        ejs = importlib.metadata.version("yt-dlp-ejs")
+    except Exception:
+        ejs = "NAHI mila"
+    deno = shutil.which("deno")
+    deno_v = "NAHI mila"
+    if deno:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                deno, "--version", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+            out, _ = await asyncio.wait_for(proc.communicate(), 10)
+            deno_v = out.decode().splitlines()[0]
+        except Exception:
+            deno_v = "mila (version nahi padh paya)"
+    return (f"🧪 <b>YouTube diagnose</b>\nyt-dlp: <code>{ytv}</code> • yt-dlp-ejs: <code>{ejs}</code>\n"
+            f"Deno: <code>{deno_v}</code>\n{_cookie_report()}\n"
+            f"Yaad rakha client: <code>{state.yt_client or config.YT_PLAYER_CLIENTS or 'default'}</code>")
+
+
+def _short(e) -> str:
+    s = _ANSI.sub("", str(e)).replace("\n", " ")
+    return (s[:170] + "…") if len(s) > 170 else s
+
+
+def _check_sync(url, client):
+    with yt_dlp.YoutubeDL(_base_opts(client)) as ydl:
+        info = ydl.extract_info(url, download=False)
+    fmts = info.get("formats") or []
+    heights = [f.get("height") for f in fmts if f.get("height")]
+    return len(fmts), (max(heights) if heights else 0)
+
+
+async def check_clients(url: str, clients=None):
+    """Har YouTube client ko alag try karo: [(client, ok, detail)]"""
+    loop = asyncio.get_running_loop()
+    out = []
+    for c in clients or YT_CHECK_CLIENTS:
+        try:
+            n, h = await asyncio.wait_for(loop.run_in_executor(None, _check_sync, url, c), 45)
+            out.append((c, n > 0, f"{n} formats, max {h}p" if n else "koi format nahi mila"))
+        except asyncio.TimeoutError:
+            out.append((c, False, "timeout (45s)"))
+        except Exception as e:
+            out.append((c, False, _short(e)))
+    return out
 
 
 def _q(f) -> int:
@@ -147,7 +273,7 @@ async def analyze(url: str, platform: str) -> dict:
     """Link check: video mila to 'video' dict, nahi to images (gallery-dl) try karta hai."""
     first_error = None
     try:
-        info = await fetch_info(url)
+        info = await (_fetch_youtube(url) if platform == "youtube" else fetch_info(url))
         if info.get("_type") == "playlist":
             if platform == "youtube":
                 raise UserError("err_playlist")
@@ -361,7 +487,7 @@ async def download_images(url: str, workdir: str, max_size: int):
 def is_auth_error(e: Exception) -> bool:
     s = _ANSI.sub("", str(e)).lower()
     return any(x in s for x in ("not a bot", "sign in to confirm", "login required", "cookies",
-                                "rate-limit", "empty media"))
+                                "rate-limit", "empty media", "player response"))
 
 
 def friendly_error(e: Exception):
@@ -369,7 +495,7 @@ def friendly_error(e: Exception):
     if isinstance(e, UserError):
         return str(e), False
     s = _ANSI.sub("", str(e)).lower()
-    if "not a bot" in s or "sign in to confirm" in s:
+    if "not a bot" in s or "sign in to confirm" in s or "player response" in s:
         return "err_youtube", True
     if "private" in s:
         return "err_private", False
