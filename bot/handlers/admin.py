@@ -1,5 +1,6 @@
 import asyncio
 import gzip
+from html import escape
 import logging
 import os
 import sys
@@ -17,9 +18,9 @@ from bot.client import app
 from bot.handlers.premium import send_review_card
 from bot.i18n import t
 from bot.menu import USER_COMMANDS
-from bot.services import fsub
+from bot.services import downloader, fsub
 from bot.utils.filters_ext import admin_only, owner_only
-from bot.utils.helpers import format_remaining, utcnow
+from bot.utils.helpers import extract_url, format_remaining, utcnow
 from bot.utils.logchan import log_event
 
 log = logging.getLogger(__name__)
@@ -65,7 +66,8 @@ ADMIN_HELP = (
     "🛠 <b>Bot</b>\n"
     "/maintenance on [message] — maintenance chalu\n"
     "/maintenance off — maintenance band\n"
-    "/whoami — apna ID aur admin status\n\n"
+    "/whoami — apna ID, admin status, bot version\n"
+    "/ytcheck &lt;youtube_url&gt; [client] — YouTube kyun fail ho raha hai, diagnose\n\n"
 
     "🔑 <b>Sirf Owner</b>\n"
     "/addsudo &lt;user_id&gt; — naya admin banao\n"
@@ -92,6 +94,7 @@ ADMIN_MENU = [
     BotCommand("addfsub", "Force-sub channel jodo"),
     BotCommand("listfsub", "Force-sub list"),
     BotCommand("maintenance", "Maintenance on/off"),
+    BotCommand("ytcheck", "YouTube diagnose"),
 ]
 
 
@@ -318,6 +321,31 @@ async def maintenance_cmd(client, message):
     await db.update_settings(maintenance=on, maintenance_msg=msg)
     await message.reply_text(f"🛠 Maintenance mode: <b>{'ON' if on else 'OFF'}</b>")
     await log_event(client, f"🛠 Maintenance {'ON' if on else 'OFF'} (by {message.from_user.id})")
+
+
+# ---------------------------------------------------------------- ytcheck
+@app.on_message(filters.command("ytcheck") & admin_only)
+async def ytcheck_cmd(client, message):
+    a = message.command
+    if len(a) < 2 or not extract_url(a[1]):
+        return await message.reply_text("Use: <code>/ytcheck &lt;youtube_url&gt; [client]</code>\nJaise: <code>/ytcheck https://youtu.be/xxxx</code>")
+    url = extract_url(a[1])
+    clients = [a[2]] if len(a) > 2 else None
+    note = await message.reply_text("🔎 YouTube check chal raha hai (1-3 minute lag sakte hain)...")
+    env = await downloader.env_report()
+    results = await downloader.check_clients(url, clients)
+    lines = [env, "", "<b>Player clients ka result</b>"]
+    for c, ok, info in results:
+        lines.append(f"{'✅' if ok else '❌'} <code>{escape(c)}</code> — {escape(info)}")
+    good = [c for c, ok, _ in results if ok and c != "default"]
+    if good:
+        lines.append(f"\n💡 Ye clients chal rahe hain. Bot khud inhe try karta hai; zabardasti set karna ho to Render env me "
+                     f"<code>YT_PLAYER_CLIENTS={','.join(good[:3])}</code> daalo.")
+    elif any(ok for _, ok, _ in results):
+        lines.append("\n✅ Default client chal raha hai.")
+    else:
+        lines.append("\n⚠️ Koi bhi client nahi chala. Cookies (login wali) daalo ya ghar ke IP se download wala option dekho.")
+    await note.edit_text("\n".join(lines)[:3900])
 
 
 # ------------------------------------------------------------- force-sub
