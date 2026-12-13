@@ -1,5 +1,6 @@
 import asyncio
 import importlib.metadata
+from html import escape
 import logging
 import os
 import re
@@ -176,6 +177,38 @@ def _check_sync(url, client):
     fmts = info.get("formats") or []
     heights = [f.get("height") for f in fmts if f.get("height")]
     return len(fmts), (max(heights) if heights else 0)
+
+
+async def link_report(url: str) -> str:
+    """Kisi bhi link par yt-dlp aur gallery-dl ka asli result (admin diagnose)."""
+    from bot.utils import linkutil
+    from bot.utils.helpers import detect_platform
+    url = await linkutil.normalize(url)
+    platform = detect_platform(url)
+    lines = [f"🔗 <code>{escape(url)}</code>\nPlatform: <b>{platform}</b>\n"]
+    try:
+        info = await asyncio.wait_for(
+            _fetch_youtube(url) if platform == "youtube" else fetch_info(url), 90)
+        if info.get("_type") == "playlist":
+            entries = [e for e in (info.get("entries") or []) if e]
+            info = entries[0] if entries else info
+        lines.append(f"✅ yt-dlp: <b>{escape(str(info.get('extractor_key') or '?'))}</b> • "
+                     f"{len(info.get('formats') or [])} formats • {escape((info.get('title') or '')[:60])}")
+    except Exception as e:
+        lines.append(f"❌ yt-dlp: {escape(_short(e))}")
+    try:
+        code, out, err = await _run(_gd_base() + ["-g", "--range", "1-5", url], 60)
+        n = len([ln for ln in out.splitlines() if ln.strip().startswith("http")])
+        if n:
+            lines.append(f"✅ gallery-dl: {n} direct link(s) mile")
+        else:
+            tail = escape(_short(err.strip().splitlines()[-1] if err.strip() else "kuch nahi mila"))
+            lines.append(f"❌ gallery-dl (exit {code}): {tail}")
+    except FileNotFoundError:
+        lines.append("❌ gallery-dl install nahi hai")
+    except UserError:
+        lines.append("❌ gallery-dl: timeout")
+    return "\n".join(lines)
 
 
 async def check_clients(url: str, clients=None):
