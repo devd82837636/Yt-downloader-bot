@@ -67,7 +67,8 @@ ADMIN_HELP = (
     "/maintenance on [message] — maintenance chalu\n"
     "/maintenance off — maintenance band\n"
     "/whoami — apna ID, admin status, bot version\n"
-    "/ytcheck &lt;youtube_url&gt; [client] — YouTube kyun fail ho raha hai, diagnose\n\n"
+    "/ytcheck &lt;youtube_url&gt; [client] — YouTube kyun fail ho raha hai, diagnose\n"
+    "/linkcheck &lt;url&gt; — kisi bhi link ka asli error (yt-dlp + gallery-dl)\n\n"
 
     "🔑 <b>Sirf Owner</b>\n"
     "/addsudo &lt;user_id&gt; — naya admin banao\n"
@@ -95,6 +96,7 @@ ADMIN_MENU = [
     BotCommand("listfsub", "Force-sub list"),
     BotCommand("maintenance", "Maintenance on/off"),
     BotCommand("ytcheck", "YouTube diagnose"),
+    BotCommand("linkcheck", "Kisi link ka diagnose"),
 ]
 
 
@@ -346,6 +348,16 @@ async def ytcheck_cmd(client, message):
     else:
         lines.append("\n⚠️ Koi bhi client nahi chala. Cookies (login wali) daalo ya ghar ke IP se download wala option dekho.")
     await note.edit_text("\n".join(lines)[:3900])
+
+
+@app.on_message(filters.command("linkcheck") & admin_only)
+async def linkcheck_cmd(client, message):
+    a = message.command
+    url = extract_url(a[1]) if len(a) > 1 else None
+    if not url:
+        return await message.reply_text("Use: <code>/linkcheck &lt;url&gt;</code>")
+    note = await message.reply_text("🔎 Link check ho raha hai...")
+    await note.edit_text((await downloader.link_report(url))[:3900])
 
 
 # ------------------------------------------------------------- force-sub
