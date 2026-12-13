@@ -11,6 +11,7 @@ import yt_dlp
 
 from bot import config, state
 from bot.i18n import t
+from bot.services import snapchat
 from bot.utils.helpers import format_size, format_speed, progress_bar
 
 log = logging.getLogger(__name__)
@@ -79,6 +80,8 @@ def _base_opts(client=None) -> dict:
 
 
 def _extract(url: str, client=None):
+    if snapchat.is_snapchat(url):
+        return snapchat.extract(url)
     with yt_dlp.YoutubeDL(_base_opts(client)) as ydl:
         return ydl.extract_info(url, download=False)
 
@@ -405,6 +408,8 @@ def _download_sync(url, workdir, mode, q, vertical, max_size, hook):
     else:
         opts["format"] = _selector(q, vertical)
     with yt_dlp.YoutubeDL(opts) as ydl:
+        if snapchat.is_snapchat(url):
+            return ydl.process_ie_result(snapchat.extract(url), download=True)
         return ydl.extract_info(url, download=True)
 
 
@@ -457,7 +462,10 @@ def _extra_sync(url, workdir, mode):
             "postprocessors": [{"key": "FFmpegSubtitlesConvertor", "format": "srt"}],
         })
     with yt_dlp.YoutubeDL(opts) as ydl:
-        ydl.extract_info(url, download=True)
+        if snapchat.is_snapchat(url):
+            ydl.process_ie_result(snapchat.extract(url), download=True)
+        else:
+            ydl.extract_info(url, download=True)
 
 
 async def download_extra(url: str, workdir: str, mode: str):
