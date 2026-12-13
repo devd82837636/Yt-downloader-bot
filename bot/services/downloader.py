@@ -396,7 +396,6 @@ def _download_sync(url, workdir, mode, q, vertical, max_size, hook):
     opts.update({
         "outtmpl": os.path.join(workdir, "%(id).60s.%(ext)s"),
         "progress_hooks": [hook],
-        "max_filesize": max_size,
         "concurrent_fragment_downloads": 2,
         "merge_output_format": "mp4",
     })
