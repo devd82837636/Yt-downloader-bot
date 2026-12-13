@@ -2,6 +2,7 @@ import logging
 import time
 
 from bot import config
+from bot.utils.tg import send_nopreview
 
 log = logging.getLogger(__name__)
 _last = {}
@@ -17,6 +18,6 @@ async def notify_admin(client, text: str, key: str = None, cooldown: int = 600):
         return
     _last[k] = now
     try:
-        await client.send_message(config.ADMIN_ID, text[:4000], disable_web_page_preview=True)
+        await send_nopreview(client, config.ADMIN_ID, text[:4000])
     except Exception as e:
         log.warning("notify_admin failed: %s", e)
