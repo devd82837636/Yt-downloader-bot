@@ -1,7 +1,7 @@
 kurigram
 tgcrypto
 motor
-yt-dlp
+yt-dlp[default]
 gallery-dl
 aiohttp
 python-dotenv
