@@ -2,7 +2,7 @@ from html import escape
 
 from pyrogram import filters
 
-from bot import config
+from bot import config, state
 from bot import database as db
 from bot.client import app
 from bot.i18n import t
@@ -101,7 +101,6 @@ async def privacy_cmd(client, message):
 
 @app.on_message(filters.command("report") & filters.private)
 async def report_cmd(client, message):
-    from bot import state
     user, _ = await ensure_user(message.from_user)
     lang = _lang(user)
     parts = message.text.split(None, 1)
@@ -121,3 +120,15 @@ async def report_cmd(client, message):
             pass
     await log_event(client, text)
     await message.reply_text(t(lang, "report_sent"))
+
+
+@app.on_message(filters.command(["whoami", "id"]) & filters.private)
+async def whoami_cmd(client, message):
+    """Diagnostic: bot aapko admin maan raha hai ya nahi."""
+    u = message.from_user
+    await message.reply_text(
+        f"🆔 Aapka Telegram ID: <code>{u.id}</code>\n"
+        f"👮 Bot ke hisaab se Admin: <b>{'Haan' if state.is_admin(u.id) else 'Nahi'}</b>\n"
+        f"⚙️ ADMIN_ID env set hai: <b>{'Haan' if config.ADMIN_ID else 'Nahi'}</b>\n\n"
+        "Agar 'Nahi' aaye to Render me ADMIN_ID ko upar wale ID se same karo."
+    )
