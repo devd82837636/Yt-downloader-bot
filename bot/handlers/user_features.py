@@ -13,7 +13,7 @@ from bot.utils import ratelimit
 from bot.utils.access import blocked_key, ensure_user
 from bot.utils.helpers import utcnow
 from bot.utils.logchan import log_event
-from bot.utils.tg import safe_edit
+from bot.utils.tg import reply_nopreview, safe_edit
 
 
 # ------------------------------------------------------------------ referral
@@ -94,8 +94,7 @@ async def history_cmd(client, message):
     for i, h in enumerate(rows, 1):
         title = escape((h.get("title") or h["platform"])[:50])
         lines.append(f"{i}. <a href=\"{escape(h['url'])}\">{title}</a> • {h['platform']} • {h['time']:%d %b}")
-    await message.reply_text("\n".join(lines), reply_markup=_hist_markup(lang),
-                             disable_web_page_preview=True)
+    await reply_nopreview(message, "\n".join(lines), reply_markup=_hist_markup(lang))
 
 
 @app.on_callback_query(filters.regex(r"^hs:clear$"))
