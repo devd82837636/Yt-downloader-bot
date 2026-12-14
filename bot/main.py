@@ -14,7 +14,8 @@ from bot.services.jobs import worker
 from bot.services.scheduler import scheduler_loop
 
 # handlers import karna zaroori hai (decorators yahin register hote hain)
-from bot.handlers import admin, download, fsub, menu_buttons, premium, start, user_features  # noqa: F401
+from bot.handlers import (admin, download, fsub, menu_buttons, platforms, premium,  # noqa: F401
+                          restore, start, user_features)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s: %(message)s")
 log = logging.getLogger("main")
@@ -38,6 +39,7 @@ async def load_settings():
     state.maintenance = bool(s.get("maintenance"))
     state.maintenance_msg = s.get("maintenance_msg", "")
     state.sudo = set(s.get("sudo", []))
+    state.disabled = set(s.get("disabled_platforms", []))
 
 
 async def main():

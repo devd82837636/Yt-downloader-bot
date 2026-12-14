@@ -10,6 +10,7 @@ yt_client = None           # jo YouTube player client pichli baar chala tha (aut
 maintenance = False
 maintenance_msg = ""
 sudo = set()               # DB se load hone wale extra admins
+disabled = set()           # admin ne jo platforms band kiye
 
 ACTIVE_USERS = set()       # jinke job chal rahe hain / queue me hain
 PENDING = {}               # token -> quality select karne ka pending request

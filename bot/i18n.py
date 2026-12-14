@@ -5,6 +5,10 @@ LANGS = {"hi": "🇮🇳 Hinglish", "en": "🇬🇧 English"}
 
 S = {
 "hi": {
+ "err_platform_off": "🚫 Ye platform abhi bot me band hai. Baad me try karo.",
+ "ban_reason": "Wajah: {r}",
+ "ban_until": "⏳ Ban {t} me khatam hoga.",
+ "unbanned": "✅ Aapka ban khatam ho gaya. Ab bot use kar sakte ho.",
  "btn_file": "📁 File download",
  "btn_close": "✖️ Band karo",
  "btn_source": "🔗 Original",
@@ -189,6 +193,10 @@ S = {
  "hist_cleared": "✅ History saaf ho gayi.",
 },
 "en": {
+ "err_platform_off": "🚫 This platform is currently turned off in the bot. Please try later.",
+ "ban_reason": "Reason: {r}",
+ "ban_until": "⏳ Ban ends in {t}.",
+ "unbanned": "✅ Your ban has ended. You can use the bot again.",
  "btn_file": "📁 Download file",
  "btn_close": "✖️ Close",
  "btn_source": "🔗 Original",

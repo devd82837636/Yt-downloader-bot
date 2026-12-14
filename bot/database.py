@@ -124,12 +124,33 @@ async def remove_premium(user_id: int) -> bool:
     return res.matched_count > 0
 
 
-async def set_banned(user_id: int, banned: bool):
-    await users.update_one(
-        {"_id": user_id},
-        {"$set": {"banned": banned}, "$setOnInsert": _insert_defaults(skip=("banned",))},
-        upsert=True,
-    )
+async def set_banned(user_id: int, banned: bool, until=None, reason: str = ""):
+    """until None = permanent."""
+    fields, unset = {"banned": banned}, {}
+    for key, value in (("ban_until", until if banned else None), ("ban_reason", reason if banned else "")):
+        if value:
+            fields[key] = value
+        else:
+            unset[key] = ""
+    update = {"$set": fields, "$setOnInsert": _insert_defaults(skip=("banned",))}
+    if unset:
+        update["$unset"] = unset
+    await users.update_one({"_id": user_id}, update, upsert=True)
+
+
+async def lift_expired_bans() -> list:
+    """Temporary ban ka time poora -> unban. Unban hue users wapas."""
+    q = {"banned": True, "ban_until": {"$lte": utcnow()}}
+    done = [u async for u in users.find(q)]
+    for u in done:
+        await users.update_one({"_id": u["_id"], **q},
+                               {"$set": {"banned": False}, "$unset": {"ban_until": "", "ban_reason": ""}})
+    return done
+
+
+async def set_platform(name: str, off: bool):
+    op = "$addToSet" if off else "$pull"
+    await settings_col.update_one({"_id": "bot"}, {op: {"disabled_platforms": name}}, upsert=True)
 
 
 async def increment_usage(user_id: int, is_youtube: bool):

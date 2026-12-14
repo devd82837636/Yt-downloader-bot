@@ -27,7 +27,7 @@ def _ids(raw: str):
 
 SUDO_IDS = _ids(os.getenv("SUDO_IDS", ""))                      # extra admins (comma separated)
 
-BOT_VERSION = "2026-12-13-r8"
+BOT_VERSION = "2026-12-13-r9"
 # YouTube player clients ko zabardasti set karna ho to (comma separated), jaise: tv,web_safari
 YT_PLAYER_CLIENTS = [c.strip() for c in os.getenv("YT_PLAYER_CLIENTS", "").split(",") if c.strip()]
 
@@ -83,6 +83,8 @@ AWAITING_EXPIRE_HOURS = 24      # screenshot na bhejne wali UPI request expire
 PENDING_REMIND_AFTER_HOURS = 1  # approve na hui payment ka admin reminder
 PENDING_REMIND_COOLDOWN = 3 * 3600
 DAILY_REPORT_HOUR = 9           # IST
+BACKUP_CHAT = int(os.getenv("BACKUP_CHAT", "0") or 0)  # sirf aapka private channel; khali = owner ko
+BACKUP_HOUR = int(os.getenv("BACKUP_HOUR", "3") or 3)  # IST, roz auto backup
 SPAM_MAX = 5                    # itni requests ...
 SPAM_WINDOW = 10                # ... itne seconds me
 SPAM_BLOCK = 60                 # to itne seconds block
