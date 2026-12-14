@@ -268,6 +268,8 @@ async def _run_batch(client, job):
         try:
             url = await linkutil.normalize(raw)
             platform = detect_platform(url)
+            if platform in state.disabled and not state.is_admin(job["user_id"]):
+                raise UserError("err_platform_off")
             data = await downloader.analyze(url, platform)
             pick = choice.auto_choice(job["user"], data, job["lim"], job["premium"], force=True)
             if not pick:

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from bot import config, state
 from bot import database as db
 from bot.i18n import t
-from bot.services import health
+from bot.services import backup, health
 from bot.utils import ratelimit
 from bot.utils.helpers import IST, format_remaining, today_ist, utcnow
 from bot.utils.logchan import log_event
@@ -108,9 +108,36 @@ async def _daily_report(app):
     await log_event(app, text)
 
 
+async def _auto_backup(app):
+    """Roz ek backup owner ko (BACKUP_CHAT set ho to wahan). Restart se chhoota ho to baad me le leta hai."""
+    now_ist = datetime.now(IST)
+    target = config.BACKUP_CHAT or config.ADMIN_ID
+    if not target or now_ist.hour < config.BACKUP_HOUR:
+        return
+    today = today_ist()
+    if (await db.get_settings()).get("last_backup") == today:
+        return
+    try:
+        path, counts = await backup.make_backup("auto_backup")
+        try:
+            await app.send_document(target, path, caption=f"💾 Daily backup — {today}\n{counts}")
+        finally:
+            backup.remove_backup(path)
+    except Exception as e:
+        await notify_admin(app, f"⚠️ Auto backup fail: {str(e)[:200]}", key="autobackup", cooldown=6 * 3600)
+        raise
+    await db.update_settings(last_backup=today)  # safal hone par hi mark
+
+
+async def _lift_bans(app):
+    for u in await db.lift_expired_bans():
+        await _send(app, u, "unbanned")
+
+
 async def scheduler_loop(app):
     while True:
-        for step in (_premium_reminders, _premium_expired, _payment_cleanup, _daily_report):
+        for step in (_premium_reminders, _premium_expired, _payment_cleanup, _daily_report,
+                     _lift_bans, _auto_backup):
             try:
                 await step(app)
             except Exception:
