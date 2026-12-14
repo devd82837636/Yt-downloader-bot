@@ -10,7 +10,7 @@ from bot.client import app
 from bot.i18n import LANGS, t
 from bot.services.limits import is_prem
 from bot.utils import ratelimit
-from bot.utils.access import blocked_key, ensure_user
+from bot.utils.access import blocked_key, blocked_text, ensure_user
 from bot.utils.helpers import utcnow
 from bot.utils.logchan import log_event
 from bot.utils.tg import reply_nopreview, safe_edit
@@ -40,7 +40,7 @@ async def redeem_cmd(client, message):
     user, _ = await ensure_user(u)
     lang = user.get("lang", "hi")
     if blocked_key(user, u.id):
-        return await message.reply_text(t(lang, blocked_key(user, u.id), msg=state.maintenance_msg))
+        return await message.reply_text(blocked_text(user, u.id))
     if len(message.command) != 2:
         return await message.reply_text(t(lang, "redeem_usage"))
     ok, wait, _ = ratelimit.check(u.id, "redeem", limit=5, window=600, block=600)

@@ -14,7 +14,7 @@ from bot.i18n import t
 from bot.services import choice, downloader, fsub, health, jobs
 from bot.services.limits import check_quota, get_limits, is_prem
 from bot.utils import linkutil, ratelimit
-from bot.utils.access import blocked_key, ensure_user
+from bot.utils.access import blocked_text, ensure_user
 from bot.utils.helpers import (PLATFORM_EMOJI, detect_platform, extract_url, extract_urls,
                                format_duration, format_size)
 from bot.utils.notify import notify_admin
@@ -29,9 +29,9 @@ def _prune_pending():
         state.PENDING.pop(tok, None)
 
 
-def _blocked_text(user, uid):
-    key = blocked_key(user, uid)
-    return t(user.get("lang", "hi"), key, msg=escape(state.maintenance_msg)) if key else None
+def _platform_off(uid, platform):
+    """Admin ne band kiya ho (admins khud test kar sakte hain)."""
+    return platform in state.disabled and not state.is_admin(uid)
 
 
 def build_choice(user, data, token, platform):
@@ -105,6 +105,8 @@ async def launch(client, user, p, mode, q, status):
     prem = is_prem(user)
     data = p["data"]
 
+    if _platform_off(uid, p["platform"]):
+        return "err_platform_off", {}
     if uid in state.ACTIVE_USERS:
         return "active_job", {}
     ok, qkey, cap = check_quota(user, p["is_yt"])
@@ -160,6 +162,8 @@ async def process_url(client, chat_id, user, url):
     url = await linkutil.normalize(url)
     platform = detect_platform(url)
     is_yt = platform == "youtube"
+    if _platform_off(uid, platform):
+        return await safe_edit(status, t(lang, "err_platform_off"))
     ok, qkey, cap = check_quota(user, is_yt)
     if not ok:
         return await safe_edit(status, t(lang, qkey, cap=cap), premium_markup(lang))
@@ -225,7 +229,7 @@ async def _entry(client, message, text):
     u = message.from_user
     user, _ = await ensure_user(u)
     lang = user.get("lang", "hi")
-    blocked = _blocked_text(user, u.id)
+    blocked = blocked_text(user, u.id)
     if blocked:
         return await message.reply_text(blocked)
     if not state.is_admin(u.id):
@@ -286,7 +290,7 @@ async def on_download(client, cq):
     p = state.PENDING.get(token)
     if not p or p["user_id"] != uid:
         return await cq.answer(t(lang, "req_expired"), show_alert=True)
-    blocked = _blocked_text(user, uid)
+    blocked = blocked_text(user, uid)
     if blocked:
         return await cq.answer(blocked[:190], show_alert=True)
     if not state.is_admin(uid):

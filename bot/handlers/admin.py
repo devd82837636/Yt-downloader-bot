@@ -1,13 +1,11 @@
 import asyncio
-import gzip
 from html import escape
 import logging
 import os
+import re
 import sys
-import tempfile
-from datetime import datetime
+from datetime import timedelta
 
-from bson import json_util
 from pyrogram import filters
 from pyrogram.errors import FloodWait
 from pyrogram.types import BotCommand, BotCommandScopeChat
@@ -18,7 +16,8 @@ from bot.client import app
 from bot.handlers.premium import send_review_card
 from bot.i18n import t
 from bot.menu import USER_COMMANDS
-from bot.services import downloader, fsub
+from bot.services import backup, downloader, fsub
+from bot.utils.access import blocked_text
 from bot.utils.filters_ext import admin_only, owner_only
 from bot.utils.helpers import extract_url, format_remaining, utcnow
 from bot.utils.logchan import log_event
@@ -44,7 +43,7 @@ ADMIN_HELP = (
 
     "👥 <b>Users</b>\n"
     "/stats — users, premium, kamai, queue\n"
-    "/ban &lt;user_id&gt; — ban karo\n"
+    "/ban &lt;user_id&gt; [30m|2h|7d] [wajah] — ban (time na do to permanent)\n"
     "/unban &lt;user_id&gt; — unban karo\n"
     "/broadcast &lt;text&gt; — sabko message (ya kisi message ko reply karke)\n\n"
 
@@ -66,6 +65,7 @@ ADMIN_HELP = (
     "🛠 <b>Bot</b>\n"
     "/maintenance on [message] — maintenance chalu\n"
     "/maintenance off — maintenance band\n"
+    "/platform — platforms on/off\n"
     "/whoami — apna ID, admin status, bot version\n"
     "/ytcheck &lt;youtube_url&gt; [client] — YouTube kyun fail ho raha hai, diagnose\n"
     "/linkcheck &lt;url&gt; — kisi bhi link ka asli error (yt-dlp + gallery-dl)\n\n"
@@ -75,7 +75,8 @@ ADMIN_HELP = (
     "/delsudo &lt;user_id&gt; — admin hatao\n"
     "/sudolist — sab admins\n"
     "/updateytdlp [force] — yt-dlp update + restart\n"
-    "/backup — MongoDB backup file"
+    "/backup — MongoDB backup file\n"
+    "/restore — backup file par reply karke data wapas lao"
 )
 
 ADMIN_MENU = [
@@ -95,6 +96,7 @@ ADMIN_MENU = [
     BotCommand("addfsub", "Force-sub channel jodo"),
     BotCommand("listfsub", "Force-sub list"),
     BotCommand("maintenance", "Maintenance on/off"),
+    BotCommand("platform", "Platforms on/off"),
     BotCommand("ytcheck", "YouTube diagnose"),
     BotCommand("linkcheck", "Kisi link ka diagnose"),
 ]
@@ -161,6 +163,8 @@ async def checkuser_cmd(client, message):
         f"Plan: <b>{plan}</b> • Lang: {user.get('lang', 'hi')}\n"
         f"Aaj YT: {user.get('yt_count', 0)} | Other: {user.get('other_count', 0)}\n"
         f"Referrals: {user.get('ref_count', 0)} • Banned: {user.get('banned', False)}"
+        + (f"\nBan khatam (UTC): {user['ban_until']:%d-%m-%Y %H:%M}" if user.get("ban_until") else "")
+        + (f"\nWajah: {escape(user['ban_reason'])}" if user.get("ban_reason") else "")
     )
 
 
@@ -191,15 +195,43 @@ async def stats_cmd(client, message):
 
 
 # -------------------------------------------------------------------- ban
+def _parse_ban(text: str):
+    """'7d spam kiya' -> (timedelta, 'spam kiya'). Time na ho to (None, text). Galat time -> ValueError."""
+    parts = text.split(None, 1)
+    if not parts or not parts[0][0].isdigit():
+        return None, text.strip()
+    m = re.fullmatch(r"([1-9]\d{0,3})([mhd])", parts[0].lower())
+    if not m:
+        raise ValueError(parts[0])
+    unit = {"m": "minutes", "h": "hours", "d": "days"}[m.group(2)]
+    return timedelta(**{unit: int(m.group(1))}), parts[1].strip() if len(parts) > 1 else ""
+
+
 @app.on_message(filters.command("ban") & admin_only)
 async def ban_cmd(client, message):
+    parts = message.text.split(None, 2)
     user_id = _id_arg(message.command)
     if user_id is None:
-        return await message.reply_text("Use: <code>/ban &lt;user_id&gt;</code>")
+        return await message.reply_text("Use: <code>/ban &lt;user_id&gt; [30m|2h|7d] [wajah]</code>")
     if state.is_admin(user_id):
         return await message.reply_text("❌ Admin ko ban nahi kar sakte.")
-    await db.set_banned(user_id, True)
-    await message.reply_text(f"🚫 <code>{user_id}</code> ban ho gaya.")
+    try:
+        span, reason = _parse_ban(parts[2] if len(parts) > 2 else "")
+    except ValueError:
+        return await message.reply_text("❌ Time galat hai. <code>30m</code>, <code>2h</code> ya <code>7d</code> likho. "
+                                        "Ban nahi lagaya.")
+    reason = reason[:200]
+    until = utcnow() + span if span else None
+    await db.set_banned(user_id, True, until, reason)
+    user = await db.get_user(user_id) or {}
+    try:
+        await client.send_message(user_id, blocked_text(user, user_id))
+    except Exception:
+        pass
+    how = format_remaining(span) if span else "permanent"
+    await message.reply_text(f"🚫 <code>{user_id}</code> ban ho gaya ({how})."
+                             + (f"\nWajah: {escape(reason)}" if reason else ""))
+    await log_event(client, f"🚫 Ban <code>{user_id}</code> ({how}) by {message.from_user.id}")
 
 
 @app.on_message(filters.command("unban") & admin_only)
@@ -467,18 +499,14 @@ async def updateytdlp_cmd(client, message):
 @app.on_message(filters.command("backup") & owner_only)
 async def backup_cmd(client, message):
     note = await message.reply_text("💾 Backup ban raha hai...")
-    data = await db.export_all()
-    path = os.path.join(tempfile.gettempdir(), f"backup_{datetime.now():%Y%m%d_%H%M}.json.gz")
+    path = None
     try:
-        with gzip.open(path, "wt", encoding="utf-8") as f:
-            f.write(json_util.dumps(data))
-        counts = ", ".join(f"{k}: {len(v)}" for k, v in data.items())
-        await client.send_document(message.chat.id, path, caption=f"💾 MongoDB backup\n{counts}")
+        path, counts = await backup.make_backup()
+        await client.send_document(
+            message.chat.id, path, caption=f"💾 MongoDB backup\n{counts}\n\nWapas lane ke liye is file par /restore reply karo.")
         await note.delete()
     except Exception as e:
-        await note.edit_text(f"❌ Backup fail: {e}")
+        await note.edit_text(f"❌ Backup fail: {escape(str(e)[:300])}")
     finally:
-        try:
-            os.remove(path)
-        except OSError:
-            pass
+        if path:
+            backup.remove_backup(path)

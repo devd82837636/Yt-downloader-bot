@@ -8,7 +8,7 @@ from bot.client import app
 from bot.i18n import t
 from bot.services.limits import get_limits, is_prem, remaining
 from bot.utils import ratelimit
-from bot.utils.access import blocked_key, ensure_user
+from bot.utils.access import blocked_key, blocked_text, ensure_user
 from bot.utils.helpers import format_remaining, utcnow
 from bot.utils.logchan import log_event
 from bot.utils.notify import notify_admin
@@ -74,7 +74,7 @@ async def start_cmd(client, message):
                 await _handle_referral(client, u.id, int(rid))
     key = blocked_key(user, u.id)
     if key == "banned":
-        return await message.reply_text(t(_lang(user), "banned"))
+        return await message.reply_text(blocked_text(user, u.id))
     from bot.handlers.menu_buttons import home_markup
     await message.reply_text(t(_lang(user), "welcome", name=escape(u.first_name or "dost")),
                              reply_markup=home_markup(_lang(user)))
@@ -92,7 +92,7 @@ async def myplan_cmd(client, message):
     lang = _lang(user)
     key = blocked_key(user, message.from_user.id)
     if key == "banned":
-        return await message.reply_text(t(lang, "banned"))
+        return await message.reply_text(blocked_text(user, message.from_user.id))
     await message.reply_text(plan_text(user))
 
 
