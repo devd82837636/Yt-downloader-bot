@@ -7,7 +7,6 @@ import sys
 from datetime import timedelta
 
 from pyrogram import filters
-from pyrogram.errors import FloodWait
 from pyrogram.types import BotCommand, BotCommandScopeChat
 
 from bot import config, state
@@ -45,7 +44,10 @@ ADMIN_HELP = (
     "/stats — users, premium, kamai, queue\n"
     "/ban &lt;user_id&gt; [30m|2h|7d] [wajah] — ban (time na do to permanent)\n"
     "/unban &lt;user_id&gt; — unban karo\n"
-    "/broadcast &lt;text&gt; — sabko message (ya kisi message ko reply karke)\n\n"
+    "/find &lt;username|naam|id&gt; — user dhundho\n"
+    "/broadcast &lt;text&gt; — preview ke saath (ya reply karke)\n"
+    "/scheduled — scheduled broadcasts\n"
+    "/limits — price aur limits\n\n"
 
     "🎟 <b>Redeem codes</b>\n"
     "/gencode &lt;days&gt; [count] [max_uses] — codes banao\n"
@@ -74,13 +76,18 @@ ADMIN_HELP = (
     "/addsudo &lt;user_id&gt; — naya admin banao\n"
     "/delsudo &lt;user_id&gt; — admin hatao\n"
     "/sudolist — sab admins\n"
+    "/setplan /delplan /setlimit /resetlimits — price badlo\n"
     "/updateytdlp [force] — yt-dlp update + restart\n"
     "/backup — MongoDB backup file\n"
     "/restore — backup file par reply karke data wapas lao"
 )
 
 ADMIN_MENU = [
-    BotCommand("admin", "Admin panel (sare commands)"),
+    BotCommand("admin", "Admin panel (buttons)"),
+    BotCommand("adminhelp", "Sare admin commands"),
+    BotCommand("find", "User dhundho"),
+    BotCommand("scheduled", "Scheduled broadcasts"),
+    BotCommand("limits", "Price aur limits"),
     BotCommand("stats", "Bot stats"),
     BotCommand("pending", "Pending UPI payments"),
     BotCommand("addpremium", "Premium do (id, days)"),
@@ -111,7 +118,7 @@ async def apply_admin_menu(client, user_id: int, user_commands):
         log.warning("admin menu set failed for %s: %s", user_id, e)
 
 
-@app.on_message(filters.command(["admin", "adminhelp"]) & admin_only)
+@app.on_message(filters.command("adminhelp") & admin_only)
 async def admin_cmd(client, message):
     await message.reply_text(ADMIN_HELP)
 
@@ -177,12 +184,11 @@ async def pending_cmd(client, message):
         await send_review_card(client, d, to_ids=[message.from_user.id])
 
 
-@app.on_message(filters.command("stats") & admin_only)
-async def stats_cmd(client, message):
+async def stats_text() -> str:
     s = await db.get_stats()
     upi = s["earnings"].get("upi", {"total": 0, "count": 0})
     stars = s["earnings"].get("stars", {"total": 0, "count": 0})
-    await message.reply_text(
+    return (
         "📊 <b>Bot stats</b>\n\n"
         f"👥 Total users: <b>{s['total']}</b>\n"
         f"💎 Active premium: <b>{s['premium']}</b>\n"
@@ -192,6 +198,11 @@ async def stats_cmd(client, message):
         f"⚙️ Queue me: {state.queue.qsize()} | Running: {state.RUNNING} | Active users: {len(state.ACTIVE_USERS)}\n"
         f"🛠 Maintenance: {'ON' if state.maintenance else 'OFF'}"
     )
+
+
+@app.on_message(filters.command("stats") & admin_only)
+async def stats_cmd(client, message):
+    await message.reply_text(await stats_text())
 
 
 # -------------------------------------------------------------------- ban
@@ -241,42 +252,6 @@ async def unban_cmd(client, message):
         return await message.reply_text("Use: <code>/unban &lt;user_id&gt;</code>")
     await db.set_banned(user_id, False)
     await message.reply_text(f"✅ <code>{user_id}</code> unban ho gaya.")
-
-
-# -------------------------------------------------------------- broadcast
-async def _do_broadcast(client, admin_msg, src, text):
-    ids = await db.all_user_ids()
-    ok = fail = 0
-    for uid in ids:
-        try:
-            try:
-                if src:
-                    await src.copy(uid)
-                else:
-                    await client.send_message(uid, text)
-            except FloodWait as e:
-                await asyncio.sleep(e.value + 1)
-                if src:
-                    await src.copy(uid)
-                else:
-                    await client.send_message(uid, text)
-            ok += 1
-        except Exception:
-            fail += 1
-        await asyncio.sleep(0.05)
-    await admin_msg.reply_text(f"📣 Broadcast khatam.\n✅ Gaya: {ok}\n❌ Fail: {fail}")
-
-
-@app.on_message(filters.command("broadcast") & admin_only)
-async def broadcast_cmd(client, message):
-    src = message.reply_to_message
-    parts = message.text.split(None, 1)
-    text = parts[1] if len(parts) > 1 else None
-    if not src and not text:
-        return await message.reply_text(
-            "Use: <code>/broadcast text</code> ya kisi message ko reply karke <code>/broadcast</code>")
-    await message.reply_text("📣 Broadcast shuru ho gaya...")
-    state.spawn(_do_broadcast(client, message, src, text))
 
 
 # ---------------------------------------------------------------- codes
@@ -496,17 +471,21 @@ async def updateytdlp_cmd(client, message):
     os.execv(sys.executable, [sys.executable, "-m", "bot.main"])
 
 
-@app.on_message(filters.command("backup") & owner_only)
-async def backup_cmd(client, message):
-    note = await message.reply_text("💾 Backup ban raha hai...")
+async def send_backup(client, chat_id):
+    note = await client.send_message(chat_id, "💾 Backup ban raha hai...")
     path = None
     try:
         path, counts = await backup.make_backup()
         await client.send_document(
-            message.chat.id, path, caption=f"💾 MongoDB backup\n{counts}\n\nWapas lane ke liye is file par /restore reply karo.")
+            chat_id, path, caption=f"💾 MongoDB backup\n{counts}\n\nWapas lane ke liye is file par /restore reply karo.")
         await note.delete()
     except Exception as e:
         await note.edit_text(f"❌ Backup fail: {escape(str(e)[:300])}")
     finally:
         if path:
             backup.remove_backup(path)
+
+
+@app.on_message(filters.command("backup") & owner_only)
+async def backup_cmd(client, message):
+    await send_backup(client, message.chat.id)

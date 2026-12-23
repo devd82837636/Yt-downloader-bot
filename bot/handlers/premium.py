@@ -188,7 +188,7 @@ async def send_review_card(client, pay, to_ids=None):
     return caption
 
 
-@app.on_message(filters.private & (filters.photo | filters.document))
+@app.on_message(filters.private & (filters.photo | filters.document) & ~filters.regex(r"^/"))
 async def on_screenshot(client, message):
     is_photo = bool(message.photo)
     media = message.photo if is_photo else message.document
@@ -293,11 +293,33 @@ async def pm_stars(client, cq):
         await notify_admin(client, f"⚠️ Stars invoice error: {escape(str(e)[:300])}", key="stars_invoice")
 
 
+async def invoice_is_current(query) -> bool:
+    """Purana invoice (price/plan badalne se pehle ka) pay na ho. Check na ho paye to rokte nahi."""
+    try:
+        payload = getattr(query, "invoice_payload", None) or getattr(query, "payload", None) or ""
+        amount = getattr(query, "total_amount", None)
+        parts = str(payload).split(":")
+        if len(parts) != 4 or parts[0] != "stars" or amount is None:
+            return True
+        days = int(parts[2])
+        if days not in config.PLANS:
+            return False
+        user = await db.get_user(int(parts[1])) or {"_id": int(parts[1])}
+        _, stars, _, _ = await effective_prices(user, days)
+        return amount == stars
+    except Exception:
+        log.exception("invoice check failed")
+        return True
+
+
 if hasattr(app, "on_pre_checkout_query"):
     @app.on_pre_checkout_query()
     async def on_pre_checkout(client, query):
         try:
-            await query.answer(success=True)
+            if await invoice_is_current(query):
+                await query.answer(success=True)
+            else:
+                await query.answer(success=False, error_message="Price badal gaya. /premium se naya invoice lo.")
         except Exception as e:
             log.warning("pre_checkout answer failed: %s", e)
 

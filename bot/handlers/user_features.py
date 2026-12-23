@@ -111,7 +111,6 @@ async def history_clear(client, cq):
 
 
 # ------------------------------------------------------------------ settings
-_QUALITIES_FREE = [0, 360, 480, 720]
 _QUALITIES_PREM = [0, 360, 480, 720, 1080, 1440, 2160]
 _MODES = ["ask", "video", "audio"]
 
@@ -157,7 +156,8 @@ async def settings_cb(client, cq):
         await db.set_user_field(uid, "pref_mode", new)
         user["pref_mode"] = new
     elif what == "q":
-        opts = _QUALITIES_PREM if is_prem(user) else _QUALITIES_FREE
+        cap_h = 2160 if is_prem(user) else config.FREE["max_height"]  # owner badal sakta hai
+        opts = [v for v in _QUALITIES_PREM if v <= cap_h]
         cur = user.get("pref_quality", 0)
         new = opts[(opts.index(cur) + 1) % len(opts)] if cur in opts else 0
         await db.set_user_field(uid, "pref_quality", new)

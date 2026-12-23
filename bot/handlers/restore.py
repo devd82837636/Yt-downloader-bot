@@ -14,7 +14,7 @@ from pyrogram.types import InlineKeyboardMarkup as M
 from bot import config, state
 from bot import database as db
 from bot.client import app
-from bot.services import backup
+from bot.services import backup, pricing
 from bot.utils.filters_ext import owner_only
 from bot.utils.logchan import log_event
 from bot.utils.tg import safe_edit
@@ -125,6 +125,7 @@ async def _run(client, cq, data, overwrite):
         result = await backup.restore(data, overwrite)
         settings = await db.get_settings()
         state.disabled = set(settings.get("disabled_platforms", []))
+        pricing.apply(settings.get("overrides"))
     except Exception as e:
         log.exception("restore failed")
         return await safe_edit(

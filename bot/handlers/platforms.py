@@ -19,7 +19,8 @@ TITLE = ("🔌 <b>Platforms</b>\nButton dabake on/off karo. ✅ chalu • 🚫 b
 def _markup():
     buttons = [B(f"{'🚫' if n in state.disabled else '✅'} {PLATFORM_EMOJI.get(n, '')} {n}",
                  callback_data=f"pf:{n}") for n in NAMES]
-    return M([buttons[i:i + 2] for i in range(0, len(buttons), 2)])
+    rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
+    return M(rows + [[B("⬅️ Panel", callback_data="ap:home")]])
 
 
 async def _set(client, name, off, admin_id):
