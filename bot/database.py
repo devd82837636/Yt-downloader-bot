@@ -1,3 +1,4 @@
+import re
 import secrets
 from datetime import timedelta
 
@@ -21,6 +22,7 @@ daily_col = db["daily"]
 codes_col = db["codes"]
 coupons_col = db["coupons"]
 coupon_uses = db["coupon_uses"]
+broadcasts = db["broadcasts"]
 
 
 async def init_indexes():
@@ -157,9 +159,6 @@ async def increment_usage(user_id: int, is_youtube: bool):
     field = "yt_count" if is_youtube else "other_count"
     await users.update_one({"_id": user_id}, {"$inc": {field: 1}})
 
-
-async def all_user_ids():
-    return [u["_id"] async for u in users.find({"banned": {"$ne": True}}, {"_id": 1})]
 
 
 async def register_referral(new_user_id: int, referrer_id: int):
@@ -518,3 +517,64 @@ async def export_all() -> dict:
                  "coupon_uses", "daily"):
         out[name] = [d async for d in db[name].find({})]
     return out
+
+
+# ------------------------------------------------------------ user search
+async def find_users(query: str, limit: int = 10) -> list:
+    q = (query or "").strip().lstrip("@")
+    if not q:
+        return []
+    if q.isdigit():
+        user = await users.find_one({"_id": int(q)})
+        return [user] if user else []
+    exact = {"$regex": f"^{re.escape(q)}$", "$options": "i"}
+    user = await users.find_one({"username": exact})
+    if user:
+        return [user]
+    part = {"$regex": re.escape(q[:40]), "$options": "i"}
+    cur = users.find({"$or": [{"username": part}, {"first_name": part}]}).limit(limit)
+    return [u async for u in cur]
+
+
+# -------------------------------------------------------------- broadcast
+async def add_broadcast(doc: dict):
+    await broadcasts.insert_one(doc)
+
+
+async def get_broadcast(bid: str):
+    return await broadcasts.find_one({"_id": bid})
+
+
+async def move_broadcast(bid: str, from_status: tuple, fields: dict):
+    """Atomic: sirf tab badle jab status from_status me ho."""
+    return await broadcasts.find_one_and_update(
+        {"_id": bid, "status": {"$in": list(from_status)}}, {"$set": fields},
+        return_document=ReturnDocument.AFTER)
+
+
+async def claim_due_broadcast():
+    return await broadcasts.find_one_and_update(
+        {"status": "scheduled", "at": {"$lte": utcnow()}}, {"$set": {"status": "sending"}},
+        return_document=ReturnDocument.AFTER)
+
+
+async def interrupt_broadcasts() -> list:
+    q = {"status": {"$in": ["sending", "cancelling"]}}
+    docs = [d async for d in broadcasts.find(q)]
+    if docs:
+        await broadcasts.update_many(q, {"$set": {"status": "interrupted"}})
+    return docs
+
+
+async def open_broadcasts() -> list:
+    cur = broadcasts.find({"status": {"$in": ["scheduled", "sending"]}}).sort("at", 1).limit(10)
+    return [d async for d in cur]
+
+
+async def broadcast_ids(target: str) -> list:
+    q = {"banned": {"$ne": True}}
+    if target == "premium":
+        q["premium_until"] = {"$gt": utcnow()}
+    elif target == "free":
+        q["$or"] = [{"premium_until": {"$exists": False}}, {"premium_until": {"$lte": utcnow()}}]
+    return [u["_id"] async for u in users.find(q, {"_id": 1})]

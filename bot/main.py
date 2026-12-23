@@ -9,13 +9,15 @@ from pyrogram.types import BotCommand
 from bot import config, database, state
 from bot.client import app
 from bot.menu import USER_COMMANDS
+from bot.services import broadcaster
+from bot.services import pricing
 from bot.services.cleanup import cleanup_all, prepare_cookies
 from bot.services.jobs import worker
 from bot.services.scheduler import scheduler_loop
 
 # handlers import karna zaroori hai (decorators yahin register hote hain)
-from bot.handlers import (admin, download, fsub, menu_buttons, platforms, premium,  # noqa: F401
-                          restore, start, user_features)
+from bot.handlers import (admin, broadcast, download, fsub, menu_buttons, panel,  # noqa: F401
+                          platforms, premium, restore, start, user_features, users_admin)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s: %(message)s")
 log = logging.getLogger("main")
@@ -40,6 +42,7 @@ async def load_settings():
     state.maintenance_msg = s.get("maintenance_msg", "")
     state.sudo = set(s.get("sudo", []))
     state.disabled = set(s.get("disabled_platforms", []))
+    pricing.apply(s.get("overrides"))
 
 
 async def main():
@@ -63,6 +66,7 @@ async def main():
     for _ in range(config.MAX_CONCURRENT_DOWNLOADS):
         state.spawn(worker(app))
     sched = asyncio.create_task(scheduler_loop(app))
+    state.spawn(broadcaster.loop(app))
     log.info("Bot started as @%s", state.bot_username)
     log.info("Version %s | Admin IDs: %s", config.BOT_VERSION, sorted(state.admin_ids()))
     if shutil.which("deno"):

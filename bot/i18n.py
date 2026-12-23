@@ -1,5 +1,7 @@
 """User-facing text: Hinglish ('hi') aur English ('en'). Admin messages Hinglish hi rehte hain."""
 
+from bot import config
+
 DEFAULT_LANG = "hi"
 LANGS = {"hi": "🇮🇳 Hinglish", "en": "🇬🇧 English"}
 
@@ -86,7 +88,7 @@ S = {
  "btn_audio": "🎵 MP3 Audio",
  "btn_thumb": "🖼 Thumbnail",
  "btn_subs": "📝 Subtitles",
- "lock_q": "🔒 Free plan me max 720p milti hai. Isse upar ki quality ke liye Premium lo: /premium",
+ "lock_q": "🔒 Free plan me max {free_h}p milti hai. Isse upar ki quality ke liye Premium lo: /premium",
  "lock_s": "🔒 Free plan me {size} tak ki file hi milti hai. Badi files ke liye Premium lo: /premium",
  "lock_t": "❌ Ye file Telegram ki 2 GB limit se badi hai, bheji nahi ja sakti.",
  "lock_p": "🔒 Ye Premium feature hai. Dekho: /premium",
@@ -157,7 +159,7 @@ S = {
  "premium_given": "🎉 <b>Premium active ho gaya!</b>\n\n{days} din add hue. Details: /myplan",
  "remind_1h": "⏰ <b>Premium khatam hone wala hai!</b>\n\nSirf <b>{t}</b> bache hain.\nRenew karne ke liye /premium bhejo.",
  "remind_2d": "🔔 <b>Premium reminder</b>\n\nAapka Premium <b>{t}</b> me khatam hoga.\nRenew karne ke liye /premium bhejo.",
- "expired": "⌛ <b>Aapka Premium khatam ho gaya.</b>\n\nAb aap Free plan par ho (720p, 250MB, daily limit).\nPhir se Premium lene ke liye /premium bhejo 💎",
+ "expired": "⌛ <b>Aapka Premium khatam ho gaya.</b>\n\nAb aap Free plan par ho ({free_h}p, {free_size}, daily limit).\nPhir se Premium lene ke liye /premium bhejo 💎",
  # referral / redeem / coupon
  "ref_text": ("🎁 <b>Referral</b>\n\nApna link dosto ko bhejo. Har <b>{per} naye dost</b> ke join karne par aapko "
               "<b>{days} din Premium free</b>!\n\n🔗 <code>{link}</code>\n\n👥 Total referrals: <b>{count}</b>\n"
@@ -273,7 +275,7 @@ S = {
  "btn_audio": "🎵 MP3 Audio",
  "btn_thumb": "🖼 Thumbnail",
  "btn_subs": "📝 Subtitles",
- "lock_q": "🔒 Free plan allows up to 720p. Get Premium for higher quality: /premium",
+ "lock_q": "🔒 Free plan allows up to {free_h}p. Get Premium for higher quality: /premium",
  "lock_s": "🔒 Free plan allows files up to {size}. Get Premium for bigger files: /premium",
  "lock_t": "❌ This file is bigger than Telegram's 2 GB limit and can't be sent.",
  "lock_p": "🔒 This is a Premium feature. See /premium",
@@ -343,7 +345,7 @@ S = {
  "premium_given": "🎉 <b>Premium activated!</b>\n\n{days} days added. Details: /myplan",
  "remind_1h": "⏰ <b>Your Premium is about to end!</b>\n\nOnly <b>{t}</b> left.\nRenew with /premium.",
  "remind_2d": "🔔 <b>Premium reminder</b>\n\nYour Premium ends in <b>{t}</b>.\nRenew with /premium.",
- "expired": "⌛ <b>Your Premium has ended.</b>\n\nYou're now on the Free plan (720p, 250MB, daily limit).\nGet Premium again with /premium 💎",
+ "expired": "⌛ <b>Your Premium has ended.</b>\n\nYou're now on the Free plan ({free_h}p, {free_size}, daily limit).\nGet Premium again with /premium 💎",
  "ref_text": ("🎁 <b>Referral</b>\n\nShare your link with friends. For every <b>{per} new friends</b> who join you get "
               "<b>{days} days of Premium free</b>!\n\n🔗 <code>{link}</code>\n\n👥 Total referrals: <b>{count}</b>\n"
               "Until next reward: <b>{left}</b> more"),
@@ -386,6 +388,9 @@ def t(lang, key, **kw):
         s = S[DEFAULT_LANG].get(key)
     if s is None:
         return key
+    if "{free_" in s:  # owner bot se badal sakta hai, isliye abhi ki value
+        kw.setdefault("free_h", config.FREE["max_height"])
+        kw.setdefault("free_size", config.FREE["size_label"])
     if kw:
         try:
             return s.format(**kw)
